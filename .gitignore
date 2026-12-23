@@ -1,0 +1,5 @@
+/.godot/
+/.local/
+/build/
+steam_appid.txt
+*.tmp
