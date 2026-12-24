@@ -6,7 +6,8 @@ const Arena = preload("res://arena.gd")
 const Match = preload("res://match.gd")
 # Spacewar is shared with unrelated games. Bump this when rules or packets change.
 const KEY = "robot_fighters_queue"
-const VERSION = "robot_fighters_3"
+# Older clients cannot decode the expanded paint catalog.
+const VERSION = "robot_fighters_5"
 const QUICK = VERSION+"_quick"
 const FRIEND = VERSION+"_friend"
 const CHANNEL = 37

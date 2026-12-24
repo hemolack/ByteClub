@@ -137,6 +137,7 @@ func run():
 	root.add_child(scene)
 	scene.set_process(false)
 	scene.muted = true
+	scene.page(0)
 	scene.new_chassis()
 	check(scene.profile.blueprints.size()==1 and scene.slot=="frame","New chassis backs up existing robot")
 	scene.fight(Match.CONTROL_SEED)
@@ -150,7 +151,7 @@ func run():
 		scene._process(0.1)
 		check(scene.sim.time==0,"Pause")
 		scene.pause_match()
-		for frame in 630:
+		for frame in 630+ceili(scene.FightIntro.END*10):
 			scene._process(0.1)
 			if scene.sim.result!=-1 and scene.finishing==0:
 				break
@@ -204,8 +205,12 @@ func run():
 	scene.page(3)
 	await click(1394,125)
 	check(scene.rival_page==1,"Opponent page")
-	await click(1072,571)
-	check(scene.enemy==8,"Choose shell opponent")
+	await click(548,637)
+	await click(1116,201)
+	await click(1394,125)
+	await click(1072,388)
+	check(scene.enemy==8 and scene.section==scene.PRACTICE,"Choose Cyclone from the second page of Middle originals")
+	scene.set_open(false)
 	for w in Parts.options.weapon.size():
 		if w==W.EMPTY_MOUNT:
 			continue
@@ -216,7 +221,7 @@ func run():
 		scene.build.utilities = Parts.legacy_tool(Parts.TORCH)
 		Parts.provision(scene.build)
 		scene.fight(Match.CONTROL_SEED)
-		for j in 34:
+		for j in 34+ceili(scene.FightIntro.END*10):
 			scene._process(0.1)
 		check(scene.sim.time>1 and scene.stage.fighters.size()==2,"Animated weapon %d"%w)
 		await process_frame
@@ -225,6 +230,7 @@ func run():
 		Parts.add_weapon(scene.build,W.SAW)
 	Parts.provision(scene.build)
 	scene.fight(Match.CONTROL_SEED)
+	scene.end_intro()
 	await click(393,850)
 	check(scene.inspecting and scene.paused,"Live diagnostics freeze the simulation")
 	await click(661,808)
@@ -878,15 +884,16 @@ func verify_livery():
 	check(Parts.body_color(restored)==Parts.COLORS[6] and Parts.accent_color(restored)==Parts.STRIPES[2],"Legacy palette colors preserved")
 	check(not old.has("look"),"Legacy conversion leaves original untouched")
 	check(Parts.Livery.reward(1).contains("Hazard") and Parts.Livery.reward(1).contains("Bolt"),"First win awards pattern and decal")
-	for i in range(1,Parts.Livery.PATTERNS.size()):
+	for i in range(1,Parts.Livery.BASE_PATTERNS.size()):
 		var threshold=Parts.Livery.PATTERNS[i][1]
 		b.look.pattern=i
 		check(not Parts.valid(b,ALL,threshold-1) and Parts.valid(b,ALL,threshold),"Pattern unlock %d"%i)
 	b.look.pattern=0
-	for i in range(1,Parts.Livery.DECALS.size()):
+	for i in range(1,Parts.Livery.BASE_DECALS.size()):
 		var threshold=Parts.Livery.DECALS[i][1]
 		b.look.decals=[Parts.Livery.sticker(i)]
 		check(not Parts.valid(b,ALL,threshold-1) and Parts.valid(b,ALL,threshold),"Decal unlock %d"%i)
+	b.look.decals=[Parts.Livery.sticker(0)]
 	b.look.decals[0].size=-1
 	check(not Parts.valid(b,ALL,50),"Invalid decal size")
 	b.look.decals=[]
@@ -1250,6 +1257,20 @@ func verify_battle_camera(scene):
 	scene.enemy = 0
 	scene.fight(Match.CONTROL_SEED)
 	await process_frame
+	check(scene.intro.names==["RIVET","SCRAPJACK"] and scene.intro.portraits.size()==2,"Two actual match portraits and names")
+	scene.muted = false
+	for i in 3:
+		scene._process(0.1)
+	check(not scene.sfx.cooldown.has("slam") and scene.sim.time==0,"Approach before impact")
+	scene._process(0.1)
+	check(scene.sfx.cooldown.has("slam") and scene.sfx.voices.any(func(v): return v.stream==scene.sfx.bank.slam),"Impact plays on contact")
+	scene.muted = true
+	for i in 26:
+		scene._process(0.1)
+	check(scene.intro!=null and scene.sim.time==0,"Title card holds simulation")
+	scene._process(0.1)
+	check(scene.intro==null and scene.sim.time==0 and scene.timer.text=="READY","Intro releases to ready countdown")
+	await process_frame
 	var stage = scene.stage
 	var sim = scene.sim
 	var original = stage.camera.transform
@@ -1450,12 +1471,12 @@ func verify_arenas():
 func verify_arena_selection(scene):
 	scene.profile.build = Parts.starter()
 	scene.enemy = 0
-	scene.garage()
+	scene.garage(scene.PRACTICE)
 	for id in [Arena.YARD,Arena.FOUNDRY,Arena.PIT]:
 		await click(840,855)
 		check(scene.section==4,"Arena chooser opens from footer")
 		await click(1100,306+183*id)
-		check(scene.arena_id==id and scene.section==0,"Select arena from map")
+		check(scene.arena_id==id and scene.section==scene.PRACTICE,"Select arena from map")
 		await click(1180,841)
 		check(scene.sim.arena.id==id and scene.sim.bots[0].pos.distance_to(scene.sim.arena.spawn)<=Match.START_SPREAD.length(),"Fight uses chosen floor")
 		check(scene.sim.match_seed>0,"Entering an arena starts a seeded fight")
@@ -1467,6 +1488,7 @@ func verify_arena_selection(scene):
 				var pos = Vector3(bot.pos.x,0.70,bot.pos.y)
 				check(Rect2(0,164,1440,650).has_point(scene.stage.camera.unproject_position(pos)),"Opening orbit fits both fighters")
 		if id==Arena.FOUNDRY:
+			scene.end_intro()
 			scene.elapsed = 0
 			scene._process(0.1)
 			var saw = deck.saws[0]
@@ -1486,5 +1508,5 @@ func verify_arena_selection(scene):
 			await click(543,594)
 			check(scene.sim.match_seed>0 and scene.sim.match_seed!=prior_seed,"Rematch chooses a fresh seed")
 			check(scene.sim.arena.id==id and scene.sim.bots[0].cutter==0,"Rematch resets hazards on the selected floor")
-		scene.garage()
+		scene.garage(scene.PRACTICE)
 		await process_frame

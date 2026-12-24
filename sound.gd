@@ -145,7 +145,13 @@ func pan_offset(point:Vector2) -> float:
 
 func begin_frame(sim,dt:float,speed:float,yaw:=0.0):
 	clock += dt
-	center = (sim.bots[0].pos+sim.bots[1].pos)*0.5
+	center = Vector2.ZERO
+	var live = 0
+	for bot in sim.bots:
+		if not bot.out:
+			center += bot.pos
+			live += 1
+	center /= maxi(1,live)
 	screen_right = Vector2(cos(yaw),-sin(yaw))
 	# Keep slow motion intelligible and accelerated playback out of chipmunk range.
 	rate = pow(speed,0.32)
@@ -196,6 +202,8 @@ func tick(sim):
 		var x:float = pan_offset(contact[1])
 		var level = clampf(contact[2]-10,-8,1)
 		match contact[0]:
+			"acid": one_shot("ignite",-5,0.78,x)
+			"exit": one_shot("ko",-6,1.0,x)
 			"land": one_shot("land",-5+level,0.94,x)
 			"snag": one_shot("snag",-8,1.0,x)
 			"rail": one_shot("arc",-6,0.90,x)
@@ -227,7 +235,7 @@ func sustain(key:String,sample:String,x:float,db:float,pitch:float,dt:float):
 func engines(sim,dt:float):
 	if quiet:
 		return
-	for i in 2:
+	for i in sim.bots.size():
 		var b = sim.bots[i]
 		var x:float = pan_offset(b.pos)
 		var speed = clampf(b.velocity.length()/b.s.speed,0,1.25)
@@ -237,10 +245,10 @@ func engines(sim,dt:float):
 		sustain(str(i)+"drive",name_drive,x,-22+8*speed if moving else -60.0,0.59+0.65*speed,dt)
 		if b.build.power==5:
 			sustain(str(i)+"gas","engine",x,-23+5*speed if powered else -60.0,0.68+0.56*speed,dt)
-		sustain(str(i)+"fire","burn",x,-16 if b.fire>0 else -60,1.0,dt)
+		sustain(str(i)+"fire","burn",x,-16 if b.fire>0 and not b.out else -60,1.0,dt)
 		# Share one continuous layer per rotor family per side, even on huge builds.
 		var speeds = {"blade":0.0,"roll":0.0,"rotor":0.0}
-		if sim.time>0 and sim.result<0:
+		if sim.time>0 and sim.result<0 and not b.out:
 			for arm in b.arms:
 				if not arm.working:
 					continue

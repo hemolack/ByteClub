@@ -190,6 +190,28 @@ func internals(r:Vector2):
 	for pair in warnings:
 		alarm(pair[0],pair[1])
 
+func custom_shape():
+	for cell in bot.s.design.cells:
+		var pts = PackedVector2Array()
+		for p in cell.poly:
+			pts.append(CENTER-p*4.45)
+		var cover = bot.panels[cell.side] if bot.panels else bot.frame
+		if cell.zone>0 and bot.joints[cell.zone-1].hp<=0:
+			cover = bot.joints[cell.zone-1]
+		draw_colored_polygon(pts,Color(tint(cover),0.12))
+		outline(pts,tint(cover),1.25)
+	for part in bot.supports:
+		draw_line(CENTER-part.a*35.6,CENTER-part.q*35.6,tint(part),2,true)
+	for joint in bot.joints:
+		chip(CENTER-joint.pos*35.6,Vector2(15,2),joint)
+	for part in bot.wheels+bot.motors+bot.packs+bot.air_units+bot.hyd_units:
+		var p = CENTER-part.pos*35.6
+		chip(p,Vector2(6,13) if part.kind=="drive" else Vector2(7,6),part)
+		alarm(part,p)
+	for part in bot.arms+bot.tools:
+		mount_marker(part,CENTER-part.pos*35.6,part.kind=="utility")
+	alarm(bot.frame,CENTER)
+
 func _draw():
 	if not bot:
 		return
@@ -203,14 +225,17 @@ func _draw():
 			draw_polyline(PackedVector2Array([p-Vector2(0,10*y),p,p-Vector2(10*x,0)]),team,1.5,true)
 	draw_colored_polygon(PackedVector2Array([Vector2(70,12),Vector2(76,5),Vector2(82,12)]),team)
 	var r = Vector2(43*bot.s.width,50*bot.s.length) if not bot.s.body else Vector2(34,35)
-	frame_shape(r)
-	for i in bot.panels.size():
-		var panel = bot.panels[i]
-		var q = CENTER+Vector2((1-2*i)*r.x*0.74,0)
-		chip(q,Vector2(r.x*0.155,r.y*0.72),panel,3.0)
-		alarm(panel,q)
-	drive(r)
-	internals(r)
+	if bot.s.has("design"):
+		custom_shape()
+	else:
+		frame_shape(r)
+		for i in bot.panels.size():
+			var panel = bot.panels[i]
+			var q = CENTER+Vector2((1-2*i)*r.x*0.74,0)
+			chip(q,Vector2(r.x*0.155,r.y*0.72),panel,3.0)
+			alarm(panel,q)
+		drive(r)
+		internals(r)
 	if until>clock and not last.is_empty():
 		var tag = last.title+"   "+(str(ceili(100*last.hp/last.max_hp))+"%" if last.working else "OFFLINE")
 		var w = minf(335,font.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+24)

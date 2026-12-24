@@ -58,7 +58,7 @@ func bead(radius:float) -> SphereMesh:
 
 func setup(action:Dictionary,muzzle:Node3D,b:Dictionary):
 	flight = action.flight
-	side = 1-action.source
+	side = action.get("target",1-action.source)
 	launch = muzzle.global_transform.orthonormalized()
 	inverted = b.inverted
 	last_velocity = b.velocity

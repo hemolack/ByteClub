@@ -15,7 +15,7 @@ const POINTS = [1,1,2]
 const PAY = [100,170,260,400]
 const POOLS = [[0,1,5,6,7,2,8,10],[1,5,6,7,2,8,3,9,10],[2,6,7,8,3,9,10,4],[4,3,8,9,10,6,2]]
 const SYSTEMS = ["Hull & frame","Drive","Power & pressure","Weapons & tools","Armor"]
-const GROUP = {"frame":0,"drive":1,"source":2,"air":2,"hydraulic":2,"weapon":3,"utility":3,"armor":4}
+const GROUP = {"brace":0,"joint":0,"motor":1,"frame":0,"drive":1,"source":2,"air":2,"hydraulic":2,"weapon":3,"utility":3,"armor":4}
 # Larger ablative HP pools should not double the price of replacing a plate.
 const RATES = [0.65,0.65,0.85,0.85,0.25]
 const KEYS = ["league","event","points","titles","cups","draw_seed","grid","entry","wear"]
@@ -38,7 +38,7 @@ func data() -> Dictionary:
 		values[key] = get(key)
 	return values
 
-func restore(values,machines:Array,wins:int) -> bool:
+func restore(values,machines:Array,wins:int,progress:Dictionary={}) -> bool:
 	if not values is Dictionary:
 		return false
 	# Previous saves have no class flag. Weigh the registered build, never
@@ -70,7 +70,7 @@ func restore(values,machines:Array,wins:int) -> bool:
 		return false
 	if entry.is_empty():
 		return grid.is_empty() and wear.is_empty()
-	if not Parts.valid(entry,machines,wins) or Parts.missing(entry):
+	if not Parts.valid(entry,machines,wins,progress) or Parts.missing(entry):
 		return false
 	if wear.is_empty():
 		return not grid.is_empty()
@@ -168,7 +168,7 @@ func register(profile,choose_open:=false) -> bool:
 	if not grid.is_empty():
 		return false
 	var robot = profile.build if wear.is_empty() else entry
-	if not Parts.valid(robot,profile.machines,profile.wins) or Parts.missing(robot) or blocked():
+	if not Parts.valid(robot,profile.machines,profile.wins,profile.progress) or Parts.missing(robot) or blocked():
 		return false
 	if Weight.of(robot,choose_open)==Weight.OVER:
 		return false
@@ -199,9 +199,9 @@ func blocked() -> String:
 		return ""
 	var b = fresh()
 	apply_wear(b)
-	if b.hp<=0 or b.frame.hp<=0:
+	if b.hp<=0 or b.frame.hp<=0 or b.joints.any(func(j): return j.hp<=0):
 		return "Repair hull & frame"
-	if b.lost>=3:
+	if b.lost>=3 or b.wheel<=0:
 		return "Repair drive"
 	if b.supply<=0 or b.battery<=0:
 		return "Repair power"

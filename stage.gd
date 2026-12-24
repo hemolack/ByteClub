@@ -22,6 +22,10 @@ var follow_limit := 28.0
 var focus := Vector3.ZERO
 var half_span := Vector3.ZERO
 var wreck_time := 0.0
+var field_points:Array[Vector3] = []
+var royale := false
+var field_distance := 0.0
+var player_focus := Vector3.ZERO
 const FireFX = preload("res://fire_fx.gd")
 var flames:FireFX
 const NetFX = preload("res://net_fx.gd")
@@ -77,6 +81,21 @@ func set_build(b:Dictionary):
 	model.set_meta("wide",b.weapons.size()>1 or Parts.has_weapon(b,[W.OVER,W.UNDER,W.PLATTER,W.GRAB,W.CRUSH,W.AIR,W.LIFT,W.MID,W.HAMMER_SAW,W.AXE,W.CLAMP]))
 	orbit()
 
+# A reusable chassis is rendered without a robot, livery, or fitted hardware.
+func set_chassis(draft:Dictionary):
+	if model:
+		model.free()
+	model = pivot(world,Vector3.ZERO)
+	var hull = pivot(model,Vector3.ZERO)
+	model.set_meta("wide",false)
+	model.set_meta("hull",hull)
+	model.set_meta("plates",[])
+	custom_frame(model,hull,draft)
+	for obj in hull.find_children("*","MeshInstance3D",true,false):
+		if obj.has_meta("coat"):
+			obj.material_override = material("ef8211" if obj.get_meta("coat")==BODY_PAINT else EDGE)
+	orbit()
+
 func workshop():
 	var room = pivot(world,Vector3.ZERO,Vector3(0,0.87,0))
 	box(room,Vector3(0,-0.59,0),Vector3(28,0.28,28),"171e28")
@@ -125,7 +144,8 @@ func start_fight(sim):
 	follow_limit = maxf(28.0,sim.arena.spawn.length()*3.2+10.2)
 	deck = ArenaFloor.new()
 	deck.build(world,sim.arena)
-	flames = FireFX.new(world)
+	royale = sim.bots.size()>2
+	flames = FireFX.new(world,sim.bots.size())
 	for bot in sim.bots:
 		var node = robot(world,bot.build)
 		# A returning career robot may already be missing these parts.
@@ -135,7 +155,22 @@ func start_fight(sim):
 		for i in bot.panels.size():
 			if bot.panels[i].hp<=0:
 				node.get_meta("plates")[i].visible = false
-		var marker = ring(world,Vector3.ZERO,1.89,0.026,"45d6fa" if fighters.is_empty() else "ff6041",0.9)
+		var color = "45d6fa" if fighters.is_empty() else "ff6041"
+		if royale:
+			color = Duel.Arena.BANDS[bot.slot_id]
+			var tag = Label3D.new()
+			tag.text = "01   YOU" if fighters.is_empty() else "%02d"%(bot.slot_id+1)
+			tag.modulate = Color(color)
+			tag.outline_modulate = Color("06101c")
+			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			tag.no_depth_test = true
+			tag.font_size = 32
+			tag.outline_size = 12
+			tag.pixel_size = 0.00042
+			tag.fixed_size = true
+			world.add_child(tag)
+			node.set_meta("tag",tag)
+		var marker = ring(world,Vector3.ZERO,1.89,0.052 if royale else 0.026,color,0.9)
 		node.set_meta("marker",marker)
 		fighters.append(node)
 	animate(sim,0)
@@ -155,7 +190,7 @@ func reset_battle_view():
 	frame_battle()
 	flames.draw_batch(camera.global_basis)
 
-func frame_battle():
+func frame_battle(dt:=0.0):
 	var back = Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
 	var right = Vector3(cos(yaw),0,-sin(yaw))
 	var up = back.cross(right)
@@ -165,6 +200,21 @@ func frame_battle():
 	var slope = tan(deg_to_rad(camera.fov)*0.5)
 	var viewport_size = camera.get_viewport().get_visible_rect().size
 	var width = slope*viewport_size.aspect()
+	if royale:
+		var fit_all = 16.0
+		for p in field_points:
+			var v = p-focus
+			var across = (absf(v.dot(right))+2.2)/(width*0.92)
+			var high = (absf(v.dot(up))+2.1)/(slope*0.66)
+			fit_all = maxf(fit_all,v.dot(back)+maxf(across,high))
+		if dt==0.0 or fit_all>field_distance:
+			field_distance = fit_all
+		else:
+			field_distance = lerpf(field_distance,fit_all,1.0-exp(-dt*2.1))
+		var center = focus.lerp(player_focus,clampf(magnification-1.0,0,1))
+		camera.position = center+back*(field_distance/magnification)
+		camera.look_at(center)
+		return
 	# Allow for the upper and lower HUD. Along the line of action the
 	# nearer fighter projects larger, so account for its depth as well.
 	var fit = maxf((horizontal+2.0)/(width*0.91),(vertical+1.78)/(slope*0.56))
@@ -183,13 +233,26 @@ func animate(sim,dt:float):
 		smoke_clock = 0.085
 	if sim.result!=-1:
 		wreck_time += dt
-	for i in 2:
+	field_points.clear()
+	for i in sim.bots.size():
 		var b = sim.bots[i]
 		var node = fighters[i]
 		node.position = Vector3(b.pos.x,Duel.floor_height(b.pos),b.pos.y)
 		node.get_meta("marker").position = node.position + Vector3.UP*0.024
 		var aim = node.position+Vector3.UP*(0.70+b.height)
-		if i==0:
+		if royale:
+			var tag = node.get_meta("tag")
+			tag.position = aim+Vector3.UP*1.75
+			tag.visible = not b.out
+			node.get_meta("marker").visible = not b.out
+			if b.out:
+				var age = sim.time-b.exit_time+wreck_time
+				node.position.y += b.height-5*age*age
+				node.rotation.z = age*1.9
+				node.visible = age<0.86
+				continue
+			field_points.append(aim)
+		elif i==0:
 			focus = aim
 		else:
 			half_span = (aim-focus)*0.5
@@ -208,6 +271,8 @@ func animate(sim,dt:float):
 		if b.hp<=0:
 			node.rotation.z += 0.34*minf(1,wreck_time*5)
 			node.position.y += absf(sin(wreck_time*9))*maxf(0,0.52-wreck_time)+0.19
+		if node.has_meta("hinges"):
+			articulate(node,b.joints.map(func(j):return j.angle))
 		if node.has_meta("joint"):
 			node.get_meta("joint").rotation.x = b.hinge
 		for k in b.tools.size():
@@ -234,13 +299,26 @@ func animate(sim,dt:float):
 		for j in b.arms.size():
 			if b.arms[j].working:
 				animate_weapon(node.get_meta("rigs")[j],b.arms[j],dt)
-	frame_battle()
+	if royale and not field_points.is_empty():
+		var bounds = AABB(field_points[0],Vector3.ZERO)
+		for point in field_points:
+			bounds = bounds.expand(point)
+		var blend = 1.0-exp(-dt*3.0) if dt>0 else 1.0
+		focus = focus.lerp(bounds.get_center(),blend)
+		player_focus = player_focus.lerp(field_points[0] if not sim.bots[0].out else bounds.get_center(),blend)
+	frame_battle(dt)
 	flames.advance(sim,fighters,camera,dt)
 	# A fresh catch replaces the old wrap without obscuring the fighter
 	# with several layers. Each projectile still has its own flight.
-	var wrapped = [false,false]
+	var wrapped = []
+	wrapped.resize(fighters.size())
+	wrapped.fill(false)
 	for i in range(nets.size()-1,-1,-1):
 		var net = nets[i]
+		if royale and sim.bots[net.side].out:
+			net.queue_free()
+			nets.remove_at(i)
+			continue
 		if net.flight.left==0:
 			if wrapped[net.side]:
 				net.queue_free()
@@ -323,7 +401,7 @@ func debris(target,key:String,index:int,kick:Vector2,floor_y:float):
 
 func burst(sim,action):
 	var hazard = action.has("hazard")
-	var index:int = action.target if hazard else 1-action.source
+	var index:int = action.target if action.has("target") else 1-action.source
 	var target = fighters[index]
 	var fire:bool = action.fire
 	var victim = sim.bots[index]
@@ -380,6 +458,17 @@ func burst(sim,action):
 			"69eaff" if action.tool==4 else ("ff5a12" if n%2 else "ffce3a"),vel,2.1)
 		sparks.append({"obj":obj,"vel":vel,"life":randf_range(0.14,0.37)})
 
+func elimination(bot:Dictionary):
+	var acid = bot.out=="Acid pit"
+	var pos = Vector3(bot.pos.x,bot.height+0.32,bot.pos.y)
+	for i in 38:
+		var color = ["caff39","77e321","f1ffa8"][i%3] if acid else ["ffa127","ff5419",STEEL][i%3]
+		var angle = i*2.4
+		var dir = Vector3(sin(angle),0,cos(angle))
+		var velocity = dir*randf_range(0.5,3.2)+Vector3.UP*randf_range(2,7)
+		var drop = box(world,pos+dir*0.68,Vector3(0.11,0.26,0.11),color,dir,1.7)
+		sparks.append({"obj":drop,"vel":velocity,"spin":velocity*1.4,"life":randf_range(0.38,0.97)})
+
 func knockout(sim):
 	for i in 2:
 		if sim.bots[i].hp>0:
@@ -428,10 +517,35 @@ func show_wear(node:Node3D,b:Dictionary):
 			var bend = (wear[i]-0.5)*0.46
 			panel.rotation.z = bend*(-1 if i==0 else 1)
 			panel.rotation.x = -bend*0.52
-			if not b.s.body:
+			if not b.s.body and not b.s.has("design"):
 				panel.position.y = (1.075+0.05*b.build.thickness if b.build.frame<=F.BULWARK else 0.95)+bend*0.43
+	if b.s.has("design"):
+		for i in b.supports.size():
+			var brace = node.get_meta("braces")[i]
+			if is_instance_valid(brace):
+				brace.rotation.x = (1.0-Duel.Components.condition(b.supports[i]))*0.32
+				if b.supports[i].hp<=0:
+					debris(node,"braces",i,b.velocity,0.08)
+		for i in b.joints.size():
+			var hinge = node.get_meta("hinges")[i]
+			if b.joints[i].hp<=0 and hinge.is_visible_in_tree():
+				# Keep the disabled rig nodes available to diagnostics and FX.
+				var shard = hinge.duplicate(0)
+				hinge.get_parent().add_child(shard)
+				hinge.hide()
+				node.set_meta("scrap",[shard])
+				debris(node,"scrap",0,b.velocity,0.2)
+				for side in 2:
+					if is_instance_valid(node.get_meta("plates")[side]):
+						node.get_meta("patches")[side][i+1].hide()
+		for side in 2:
+			for shell in node.get_meta("shells")[side]:
+				shell.scale.y = 1.0-0.06*wear[side]
 	for entry in node.get_meta("surfaces"):
 		entry[1].set_shader_parameter("damage",wear)
+		if b.s.has("design"):
+			entry[1].set_shader_parameter("custom_deck",true)
+			entry[1].set_shader_parameter("dents",b.dents)
 	for i in b.wheels.size():
 		var wheel = node.get_meta("wheels")[i]
 		if is_instance_valid(wheel):

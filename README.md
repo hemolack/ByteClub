@@ -6,18 +6,51 @@ A 3D robot builder with autonomous solo battles and one-on-one Steam multiplayer
 
 Launch `build/RobotFighters.exe` from the local Windows build. Keep `RobotFighters.pck` and `steam_api64.dll` beside it. If you have the source only, open `project.godot` in the GodotSteam editor and press F5.
 
-1. Enter the arena with Rivet for a quick first bout. The default opponent, Scrapjack, pays $100 per win. A second win earns enough for the $180 printer.
-2. Buy the printer in **Workshop**. In **Builder > Parts**, choose ABS for the frame, armor or both. Machines permanently unlock free fabrication and refitting.
-3. In **Blueprints**, save a design or choose **New chassis** to start from a bare frame. Starting a new chassis saves your current design if needed. A main power source, drive, at least one weapon and adequate power for all three systems are required to enter. Armor and utilities are optional.
-4. Click a part to compare choices. Click a locked choice to see the required machine. Drag the model to rotate, scroll to zoom and click the circular arrow to reset. The pencil edits the name.
-5. Change plate thickness, drive and weapon output, and AI in **Tuning**. Change body and accent colors in **Paint**. Choose **Change rival** to page through eleven opponents.
+The main menu shows your active robot. Click a mode or use the up and down arrows and Enter. **Main menu** takes you back from each mode. Escape backs out of the current selection.
+
+- **Workshop** opens the Builder. Switch to **Machines** for upgrades or **Blueprints** for saved robots and Chassis Studio.
+- **Practice** offers a local **Duel** or an eight-robot **Battle Royale**. Both have free repairs. Choose your weight class and select **Enter arena**.
+- **Career** opens the offline tournament circuit and pit crew. Your current bracket resumes here.
+- **Online** opens Steam Quick Match and Challenge Friend. Launching from a Steam challenge opens the invitation directly.
+
+### First fight and upgrades
+
+1. Choose **Practice > Enter arena** with Rivet for a quick first bout. The default opponent, Scrapjack, pays $100 per win. A second win earns enough for the $180 printer.
+2. Buy the printer in **Workshop > Machines**. In **Builder > Parts**, choose ABS for the frame, armor or both. Machines permanently unlock free fabrication and refitting.
+3. In **Blueprints**, choose **New robot** to start a build. This saves your current robot if needed and opens the frame picker. Choose **Chassis Studio** to design and save a standalone frame at any time. A main power source, drive, at least one weapon and adequate power for all three systems are required to enter. Armor and utilities are optional.
+4. Choose **Frame material** or **Armor plates** to compare robot stats. **Equipped** marks the current material. Select another to preview changes, then choose **Apply** or **Cancel**. Locked materials show the required Workshop machine. Drag the model to rotate, scroll to zoom and click the circular arrow to reset. The pencil edits the name.
+5. Change plate thickness, drive and weapon output, and AI in **Tuning**. Change body and accent colors in **Paint**. In **Practice**, choose **Change rival** to browse 45 opponents.
 6. Watch the solo match. Pause with Escape or the pause button. The speed button cycles through 1×, 2× and 0.5×. Withdrawing records a loss.
 
-Build changes, up to six blueprints, cash, workshop machines, sound preference and record are saved in `user://garage.cfg`. On Windows this is normally `%APPDATA%\Godot\app_userdata\Robot Fighters\garage.cfg`.
+Build changes, up to six robot blueprints, your chassis library, cash, workshop machines, sound preference and record are saved in `user://garage.cfg`. On Windows this is normally `%APPDATA%\Godot\app_userdata\Robot Fighters\garage.cfg`.
+
+## Chassis Studio
+
+Open **Blueprints > Chassis Studio** or **Builder > Parts > Chassis frame > Chassis Studio**. Each session starts with a bare rectangular deck. **Design library > My chassis** opens an existing chassis. **New chassis** starts another frame. Designing and saving frames leaves the active robot untouched and uses no robot blueprint slots.
+
+Choose a tool on the left and edit the grid in the center. The 3D preview and measurements on the right cover the chassis alone. Drag to orbit, scroll to zoom and use the circular arrow to reset the camera.
+
+1. **Frame** sets the outline, material, height and nose drop. Drag corners, click an edge to add a corner and right-click to remove one. **Mirror edits** moves paired corners together. Use **Draw from scratch** to sketch up to 24 corners. Finish with **Finish outline** or click your first point. **Cutouts** lets you drag up to six rectangular openings. Cross an edge to make a wheel well. Right-click an opening to remove it. Each grid cell is about 41 mm.
+2. **Armor** sets the default plate material and thickness. Choose separate left and right settings if needed. **Use default** follows the settings above. **Unarmored** disables both plates. Gold materials require a workshop upgrade. You can save these designs before unlocking the materials.
+3. **Structure** adds up to eight breakable braces and two hinges. Drag a brace across a solid section or click a row ahead of center to place a hinge. Select an existing hinge to change its mechanism or travel. Right-click to remove a brace or hinge. Followers react to floor seams. Lifters and strikers cycle in contact range and require 360 W each. **Pose** previews maximum hinge travel.
+
+**Undo** (Ctrl+Z) and **Redo** (Ctrl+Y or Ctrl+Shift+Z) step through your edits. **Save chassis** (Ctrl+S) stores a reusable frame in **My chassis**. Saving a changed design adds a copy. The studio checks the chassis name and geometry. Leaving with unsaved edits prompts you to discard them or keep editing.
+
+### Using a saved chassis
+
+Choose **Blueprints > New robot**. If you have saved frames, the picker opens to **My chassis**. Choose **Use frame**, then install the robot's equipment. To switch frames on an existing robot, open **Builder > Parts > Chassis frame**. Both standard frames and **My chassis** are available there. Replacing a shell or ring removes its integrated spinner.
+
+With a custom frame and parts installed, choose **Layout** beside **Chassis frame** in Builder. Select a part in the list or on the grid. Drag it or use the arrow keys to move one cell at a time. Select a weapon or utility to adjust yaw and pitch. **X-ray** reveals the interior. Overlaps appear in red. **Resolve component layout** opens the layout editor when placement blocks a fight. **Apply layout** saves positions to this robot alone. **Blueprints** saves the complete robot with its equipment, positions and paint.
+
+### Steam Workshop
+
+Sign in to Steam. In **Design library**, choose **Browse Workshop**, subscribe to an item, then open **Steam subscriptions** or press **Sync**. Choose **Open** to preview a downloaded chassis. Save a local copy, then choose it in **My chassis** after unlocking its materials. Local saves and editing also work offline.
+
+**Publish design…** asks for confirmation before creating a new public Workshop item. Each submission includes a generated blueprint image and a data-only JSON file containing the chassis name, geometry, panel settings, materials, braces and joints. Publication excludes component positions, weapons, utilities, paint, profile and career progress. Workshop imports use bounded data and never load scripts or scenes. Steam may require accepting its Workshop agreement. The current App ID 480 belongs to Spacewar and is shared. Verify publishing and subscriptions with the game's own Workshop-enabled App ID before release.
 
 ## Weight classes
 
-Skirmishes, Steam Quick Match and Career automatically weigh the complete robot, including every weapon, utility, battery and pressure system. Changing the build updates the class. Click **Open** beside the automatic class to remove the weight limit, or click the automatic class to switch back. Open still requires a functional robot and enough power. Above 100 kg you must explicitly choose Open or reduce mass.
+Practice, Steam Quick Match and Career automatically weigh the complete robot, including every weapon, utility, battery and pressure system. Changing the build updates the class. Click **Open** beside the automatic class to remove the weight limit, or click the automatic class to switch back. Open still requires a functional robot and enough power. Above 100 kg you must explicitly choose Open or reduce mass.
 
 | Class | Registered mass |
 | --- | --- |
@@ -27,15 +60,16 @@ Skirmishes, Steam Quick Match and Career automatically weigh the complete robot,
 | Heavy | Over 70 through 100 kg |
 | Open | Any mass, opt-in only |
 
-- **Skirmish** uses the selector above the mass and hull readouts. The rival list shows the equipped mass of each opponent. CPU rivals have class-specific loadouts using the same part and power rules as your robot. Open uses the original rival designs.
+- **Practice** uses the selector above the mass and hull readouts. Each capped class offers 10 **originals** built for that weight and 35 **refits** of the other opponents. Refits change equipment to meet the same mass and power rules as your robot. The picker shows the actual fighting class and mass. Hover over a rival to see all weapons, utilities, drive and tactics.
+- **Practice > Open** lets you face all 45 original designs at their full weight. Choose a weight group under **Change rival** to browse Light, Middle, Cruiser, Heavy or the five builds over 100 kg. Selecting a group here only filters the list.
 - **Career** has its own selector next to **Enter tournament**. All seven opponents compete in the selected class. The registered class remains fixed through damage, repairs, build edits and saved sessions. Each new tournament defaults to automatic matching. A saved tournament from an older version with an entry over 100 kg requires **Continue in Open**.
 - **Steam Quick Match** uses the selector on the Online screen. Only players in the same class match. Both players must select Open for a cross-class match. An empty queue never widens to another class. Direct friend challenges remain unrestricted by weight.
 
-Open choices are independent for each mode. Skirmish and Quick Match return to automatic matching when you restart the game.
+Open choices are independent for each mode. Practice and Quick Match return to automatic matching when you restart the game.
 
 ## Offline Career Mode
 
-Select **Career** in the builder to preview the draw. **Enter tournament** registers the current robot against seven other robots. Your entry stays fixed for the event, so you can work on another design or play a skirmish without changing the bracket. No Steam connection is required.
+Select **Career** from the main menu to preview the draw. **Enter tournament** registers the current robot against seven other robots. Your entry stays fixed for the event, so you can work on another design or play a practice match without changing the bracket. No Steam connection is required.
 
 Win a quarterfinal, semifinal and final to take the cup. A loss or withdrawal eliminates you. The game simulates the other matches and shows the winner. Judges break draws by average remaining component health, then by a seeded draw in an exact tie.
 
@@ -48,31 +82,45 @@ Each league has three tournaments, one per arena. Earn one point for each round 
 | Pro | 7 | $260 | $520 | $1,040 |
 | World Championship | Win the cup | $400 | $800 | $1,600 |
 
-Choose **View bracket** after a fight to visit the pit. Hull and component damage persists across rounds, tournaments and saved sessions. Fires are extinguished and surviving packs recharge to their remaining capacity. Opponents start each bout fully serviced. Pay for individual systems or **Repair all** from workshop cash. You may fight with damage if the hull, frame, drive, power supply and at least one weapon remain functional. To change robots between events, settle outstanding repairs first.
+Choose **Return to career** after a tournament fight to see the bracket and visit the pit. Hull and component damage persists across rounds, tournaments and saved sessions. Fires are extinguished and surviving packs recharge to their remaining capacity. Opponents start each bout fully serviced. Pay for individual systems or **Repair all** from workshop cash. You may fight with damage if the hull, frame, drive, power supply and at least one weapon remain functional. To change robots between events, settle outstanding repairs first.
 
-Career and skirmish wins share cash, unlocks and the offline record. If you run short on cash, select **Back to builder** and win skirmishes for prize money. Skirmish repairs are free and do not affect career damage. The game saves registration, results and repairs with the garage profile. Resuming an unfinished fight starts that round again with its original seed.
+Career and Practice wins share cash, lifetime rewards and the offline record. Each mode has its own class rewards. If you run short on cash, select **Main menu > Practice** to earn prize money. Practice repairs are free and do not affect career damage. The game saves registration, results and repairs with the garage profile. Resuming an unfinished fight starts that round again with its original seed.
 
 ## Steam multiplayer
 
-Use the same Windows build on two PCs, each signed in to a different Steam account. Launch Robot Fighters on both PCs before sending an invitation. This test build uses the shared Spacewar App ID 480, so Steam may display Spacewar. Each player should equip a battle-ready robot in the builder and select **Online**.
+Use the same Windows build on two PCs, each signed in to a different Steam account. Launch Robot Fighters on both PCs before sending an invitation. This test build uses the shared Spacewar App ID 480, so Steam may display Spacewar. Each player should equip a battle-ready robot in the builder and select **Main menu > Online**.
 
 - **Quick Match** searches for another waiting Robot Fighters player in your class. If no one is waiting, it opens a two-player lobby and keeps searching. The host picks a random arena. Use **Cancel** or Escape to leave the queue.
 - **Challenge Friend** lets you pick an online Steam friend and send an invitation to a private match. Set **Friend Arena** at the bottom of the screen first. The other player accepts the invitation in Steam, then selects **Accept** in Robot Fighters. If the invitation expires, send a new one.
-- Both players watch the same autonomous fight at normal speed. Each can orbit and zoom independently. The host is blue and the guest is red. Diagnostics are available after the fight. Withdrawing or losing the connection interrupts the match. All online matches are unranked and leave cash, unlocks and the solo record unchanged.
+- Both players watch the same autonomous fight at normal speed. Each can orbit and zoom independently. The host is blue and the guest is red. Diagnostics are available after the fight. Withdrawing or losing the connection interrupts the match. Online matches are unranked and earn cosmetics. Cash and the solo record stay unchanged.
 - Online designs can have up to 32 weapons, 32 utilities, 32 of each supply type, 64 decals and a 15-character name. The usual equipment and power checks still apply. These network limits do not change solo construction.
 - If Steam is offline, sign in and select **Retry connection**. Solo play works without Steam.
 
-For a live test, try both matchmaking paths and compare the arena, robot colors, final time and winning robot on both screens. Then cancel a search and disconnect one participant during a separate fight. Check that both players can return to the builder and queue again.
+For a live test, try both matchmaking paths and compare the arena, robot colors, final time and winning robot on both screens. Then cancel a search and disconnect one participant during a separate fight. Check that both players can return to the Online menu and queue again.
+
+## Fight introduction
+
+Each fight opens with a three-second matchup card. The portraits show the actual robots entering the arena, including custom frames and any missing parts. Press Space to skip the introduction in Practice or Career. Online matches keep the same introduction for both players. The fight clock starts after the card clears and the ready countdown finishes.
 
 ## Match variation
 
-Each new skirmish and **Rematch** starts with a fresh random seed. Robots start at slightly different positions and headings and can take up to 0.12 seconds to start driving. They make small steering corrections as they close in. Flank drivers can circle either way, and Skirmish drivers vary their retreat distance. The same damage, traction, power and armor rules apply to both sides. A strong build can still win consistently.
+Each new practice fight and **Rematch** starts with a fresh random seed. Robots start at slightly different positions and headings and can take up to 0.12 seconds to start driving. They make small steering corrections as they close in. Flank drivers can circle either way, and Skirmish drivers vary their retreat distance. The same damage, traction, power and armor rules apply to both sides. A strong build can still win consistently.
 
 **Diagnostics** shows the seed during or after a fight. To reproduce a bout in a simulation test, use the same game version, builds, starting sides and arena, then pass the recorded number as the fourth argument to `Match.new(player, rival, arena_id, match_seed)`. Only combat uses that seed. Cosmetic particles and sounds can vary. The normal Rematch button always rolls a new seed.
 
-## Arenas
+## Battle Royale
 
-Click the arena name under **Change arena** at the bottom of the builder. Pick a map, then click **Enter Arena**. You can use any rival on any floor. Rematches keep the same arena and reset the machinery. The game starts in Quick Pit each time you launch it.
+Select **Practice > Battle Royale > Enter arena**. Your robot is **01**. Seven different opponents are drawn from the practice roster and fitted to your class. Choose **Open** to face unrestricted builds. **Fight again** draws a fresh field.
+
+The Cauldron has eight starting pads around a central acid pit. Two traveling saws, four twin-drum shredders and shock rails cover the approaches. The bots steer around the pit, but recoil, grapplers and collisions can push them in. A grounded robot is eliminated as soon as its center crosses the striped lip, regardless of armor or remaining HP. Airborne robots can clear the pit. Landing in it is fatal.
+
+The last active bot wins. There is no time decision. Simultaneous eliminations share a place, and if everyone goes out together there is no winner. A victory pays $600. A completed battle counts as one Practice fight toward paint rewards for the selected weight class. Repairs are free and tournament wear stays unchanged.
+
+The numbered bars track every bot. After elimination, keep watching or select **Finish now** to simulate the remaining fight and see the standings. **Withdraw** while active records a loss without granting cosmetic progress. Use the arrows in **Diagnostics** to inspect any pair of robots. To replay a field in a test, pass the recorded seed to `Royale.new(player, division, match_seed)`.
+
+## Duel arenas
+
+Choose **Practice > Duel > Change arena**. Pick a map, then click **Enter arena**. You can use any rival on any duel floor. Rematches keep the same arena and reset the machinery. The game starts in Quick Pit each time you launch it.
 
 | Arena | Playable area | Features |
 | --- | ---: | --- |
@@ -88,7 +136,7 @@ In The Foundry, the moving blades cut into armor and drives and kick robots into
 
 Drag in the arena with either mouse button to orbit around the fighters. Drag vertically to change elevation. Scroll up to zoom in or down to zoom out. You can also hold the arrow keys to orbit and **+** or **−** to zoom. Click **Reset view**, press **R** or **Home**, or click the middle mouse button to return to the starting angle and zoom.
 
-The camera tracks the midpoint of the two robots and pulls back when they separate. You can inspect a paused hit from any angle. Your view stays in place when you resume or return from Diagnostics. Each new bout starts at the default view.
+In duels the camera tracks the midpoint of the two robots and pulls back when they separate. In Battle Royale the camera frames the survivors and zooms toward your bot while it remains active. You can inspect a paused hit from any angle. Your view stays in place when you resume or return from Diagnostics. Each new bout starts at the default view.
 
 ## Sound
 
@@ -101,9 +149,43 @@ In the arena, motor pitch follows speed and rotor pitch follows spin-up and ener
 Open **Builder > Paint**. Choose a swatch in **Colors** to pick a custom body, accent or pattern color. Enter six-digit hex values in the picker for exact matches. Try a three-color preset, then choose matte or glossy. Color and finish are cosmetic. Blueprints retain their own designs. Existing builds retain their original palette choices.
 
 - **Patterns** lets you change the scale, angle and design. The pattern uses the ink swatch from Colors.
-- **Decals** starts with a two-digit race number. Choose **Add decal** to stack more layers. Cycle through layers with the arrows. Drag on the square to position a layer, then adjust its size, angle and color. Use **Bring to Front** or **Send to Back** to move the selected decal above or below all other decals. **Undo** or **Ctrl+Z** restores the previous decal edit, including deleted layers. A whole drag, slider adjustment or color selection counts as one edit. The last 50 edits are available until you load another build, start a new chassis or exit the game. The front of the robot is at the bottom of the placement square.
+- **Decals** starts with a two-digit race number. Choose **Add decal** to stack more layers. Cycle through layers with the arrows. Drag on the square to position a layer, then adjust its size, angle and color. Use **Bring to Front** or **Send to Back** to move the selected decal above or below all other decals. **Undo** or **Ctrl+Z** restores the previous decal edit, including deleted layers. A whole drag, slider adjustment or color selection counts as one edit. The last 50 edits are available until you load another build, start a new robot or exit the game. The front of the robot is at the bottom of the placement square.
 - Check the rotating model for fit. Artwork projects onto painted panels from above. It can cross panel seams and may be interrupted by mounts, hardware, hinges or gaps in the chassis.
-- Lifetime wins unlock permanent rewards automatically, including wins from older saves. No workshop cash is spent.
+- Filter **Patterns** or **Add decal** by mode, weight class and unlock status. Use the arrows to browse pages. Each locked tile shows its goal. Rewards are permanent, available on all your robots and cost no cash.
+
+### Collecting all 52 patterns and 100 decals
+
+Each pairing of a mode (**Practice**, **Career**, **Quick Match**, **Challenge Friend**) and a class (**Light**, **Middle**, **Cruiser**, **Heavy**, **Open**) has two exclusive patterns and four exclusive decals. The gallery calls Challenge Friend **Friend**. Winning your first Light Practice bout earns Rally and Swift. Winning your first Light Career bout earns Pinwheel and Dagger.
+
+| Milestone in one mode and class | Reward |
+| --- | --- |
+| Complete 1 fight | First decal |
+| Win 1 fight | First pattern |
+| Win 2 fights | Second decal |
+| Win 3 fights | Third decal |
+| Win 5 fights | Second pattern |
+| Complete 8 fights | Fourth decal |
+
+Wins count toward both totals. Losses and draws count toward completed fights. Withdrawals, disconnects and simulated tournament bouts between other entrants give no credit. Open counts separately from the mass-based classes. In friend challenges each player earns progress for their own robot's class. Choose **Open** in Online to earn Open progress. Friend builds above 100 kg count as Open.
+
+Win at least once in **all five classes** in a mode to unlock its bonus pattern. Hover over a locked bonus pattern to see which classes you still need.
+
+| Practice | Career | Quick Match | Challenge Friend |
+| --- | --- | --- | --- |
+| Vortex | Laurels | Live wire | Supernova |
+
+Career also awards a decal for each round won in each league, across all classes. Winning in a higher league earns any missed equivalents in earlier leagues. The **+** after a league in the gallery indicates that a higher league qualifies.
+
+| League | Win a quarterfinal | Win a semifinal | Win a final |
+| --- | --- | --- | --- |
+| Club | Rookie | Podium | Club cup |
+| Regional | Summit | Pennant | Region medal |
+| Pro | Ace | Sovereign | Pro title |
+| World Championship | Globe | Titan | World crown |
+
+### Lifetime solo rewards
+
+The original eight patterns and eight decals still use total Practice and Career wins. Older saves retain these rewards, and the current bracket and recorded world titles count toward Career decals. Older saves have no breakdown by mode and class, so those counters start with new fights.
 
 | Offline wins | Pattern | Decal |
 | ---: | --- | --- |
@@ -166,7 +248,7 @@ Older single-weapon profiles and blueprints are converted when loaded. Their ori
 
 ## Combat and upgrades
 
-The simulation ticks at 60 Hz. Each robot steers, selects its attacks and activates gadgets automatically. Damage, weapon reach, turn rate, mass, traction, heat resistance, knockback and battery duration affect outcomes. Attacking from the side or rear deals extra damage. Both robots can land hits on the same tick. Losing the hull or running out of energy ends a match. After 60 simulated seconds, the larger remaining fraction of hull wins. A simultaneous knockout or a tied decision is a draw.
+The simulation ticks at 60 Hz. Each robot steers, selects its attacks and activates gadgets automatically. Damage, weapon reach, turn rate, mass, traction, heat resistance, knockback and battery duration affect outcomes. Attacking from the side or rear deals extra damage. Both robots can land hits on the same tick. In a duel, losing the hull or running out of energy ends the match. After 60 simulated seconds, the larger remaining fraction of hull wins. A simultaneous knockout or a tied decision is a draw.
 
 ### Live damage display
 
@@ -188,7 +270,7 @@ Career keeps hull and plate repairs separate. Older saves retain the fraction of
 
 ### Component health and power failures
 
-Choose **Diagnostics** in the arena to pause and compare both robots, or **View diagnostics** on the results screen. The arrows page through larger builds. Each row shows current and maximum HP and operating status. Skirmish and online robots start each match at full health for free. Career repairs cost workshop cash. Damage never changes saved blueprints.
+Choose **Diagnostics** in the arena to pause and compare both robots, or **View diagnostics** on the results screen. The arrows page through larger builds. Each row shows current and maximum HP and operating status. Practice and online robots start each match at full health for free. Career repairs cost workshop cash. Damage never changes saved blueprints.
 
 Each robot has overall hull HP plus separate HP for its frame, two armor sections when fitted, four wheels or tread sections, every weapon and utility, each power source, and each pneumatic and hydraulic unit. Impacts damage nearby parts in chassis coordinates. Armor shields components until torn. Rear hits threaten the power bay. Crushers and hammer-saws can reach a pack through a breach. Zero HP destroys the part. Frame collapse, losing three drive sections or destruction of the last power source can end a fight while the hull still has HP.
 
@@ -258,11 +340,16 @@ In PowerShell, run these commands from the project root. The build script import
 ```powershell
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --import
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/verify.gd
+& 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/cosmetics.gd
+& 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/royale.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/online.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/career.gd
+& 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/custom.gd
+& 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/custom_ui.gd
 .\build.ps1 -GodotSteam 'D:\GodotSteam'
 ```
 
+- `designer.gd`, `studio_inspector.gd` and `design_board.gd` handle the studio. `structure.gd` validates outlines and component placement and calculates mass properties. `custom_frame.gd` builds meshes. `chassis_workshop.gd` handles Steam UGC. The custom tests use a simulated Steam client and a temporary profile.
 - `weight_class.gd` defines the limits and class-specific rival loadouts. Quick Match verifies the class again after exchanging builds.
 - `career.gd` handles the bracket, promotion, prize money, damage and repair costs. `career_ui.gd` draws the circuit and pit screen. `tests/career.gd` checks the offline flow, saves, advancement and repair accounting.
 - `steam_match.gd` manages matchmaking, invitations, peer selection, Steam Networking Messages and disconnects. Only lobbies tagged for the same game, mode and protocol version qualify. Increment `VERSION` when changing the protocol or simulation rules.
@@ -275,11 +362,12 @@ In PowerShell, run these commands from the project root. The build script import
 - `damage_map.gd` draws the live damage diagrams. `fire_fx.gd` and `flame.gdshader` simulate and render the fire particles. `net_fx.gd` renders each cast, the flexible mesh and its release.
 - `main.gd`, `mount_board.gd`, `interface.gd` and `glyph.gd` implement the game flow, UI and controls. `profile.gd` handles saves and rewards.
 - `livery.gd` defines rewards and validates paint layers. `paint_art.gd` draws the vector artwork, and `coating.gdshader` projects it onto panels and renders the finish and wear.
-- `sound.gd` handles the effects mix, loop speeds, voice limits, stereo placement and peak limiter. The 48 kHz, 16-bit PCM sounds in `audio/` are synthesized offline. To regenerate them, run `python tools/render_audio.py` with NumPy and SciPy installed and reimport the project. Keep the WAV import files for loop settings. Playing and building the game require no Python packages.
+- `sound.gd` handles the effects mix, loop speeds, voice limits, stereo placement and peak limiter. The 48 kHz, 16-bit PCM bank in `audio/` includes a separate metal impact recording generated with Sound for `fight_intro.gd`. Keep `slam.wav` when regenerating the other sounds. To regenerate the synthesized effects, run `python tools/render_audio.py` with NumPy and SciPy installed and reimport the project. Keep the WAV import files for loop settings. Playing and building the game require no Python packages.
 - Run the editor with `--headless --script tests/fight_pacing.gd` to replay 261 seeded bouts across the three arenas. The report tracks duration, weapon contacts, plate breaks, fights under five seconds, finishes more than five seconds after the last weapon hit, time limits and victory conditions.
 - Run the editor with `--headless --script tests/flame_balance.gd` for a deterministic balance report. The report uses seed zero to hold starts and steering at their reference values. Single and double builds face 18 other mountable weapon types with matching weapon counts, five armor materials, three driving strategies and both starting sides. The box chassis, aluminum frame, Li-ion power type and tuning stay fixed. Each design carries its required supplies. The report also compares utilities, Kiln loadouts and campaign opponents. Results count wins, losses and draws in that order. The rows overlap.
+- `tests/cosmetics.gd` checks every mode and class milestone, bonus rewards, gallery filters, save compatibility and online artwork validation.
 - `tests/verify.gd` checks simulation results, progression, temporary saves, construction, audio and the match loop.
 
-The simulation uses simplified hulls, swept weapon volumes, estimated inertia and tuned energy transfer. Pitch and roll use a damped response. Powered overturns use a lift threshold. Debris is visual. There is no deformable mesh or individual tooth collision simulation.
+The simulation uses simplified hulls, swept weapon volumes, estimated inertia and tuned energy transfer. Pitch and roll use a damped response. Powered overturns use a lift threshold. Detached debris is visual. Custom chassis use directional hull extents and component footprints. Dents use local vertex displacement. Hinges use bounded pitch motion and timed contact impulses. The simulation omits detailed material stress and individual tooth collisions.
 
-The mount plan uses normalized chassis coordinates and a simplified reach model. A proximity warning helps with spacing, but weapons can overlap. The game does not simulate self-collisions or independent fluid depletion. Extra supply units are counted individually, with compact representative geometry for large banks.
+The mount plan uses normalized chassis coordinates and a simplified reach model. Custom chassis check mounting footprints. Moving weapon meshes can still overlap during a swing. The game does not simulate self-collisions or independent fluid depletion. Extra supply units are counted individually, with compact representative geometry for large banks.

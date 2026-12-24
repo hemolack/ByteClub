@@ -40,6 +40,9 @@ func pattern(id:int,ink:Color,center:Vector2,scale_px:float,angle:int):
 	var unit = scale_px/12.0
 	draw_set_transform(center,deg_to_rad(angle),Vector2.ONE*unit)
 	var n = ceili(size.length()/unit/2)+3
+	if id>=8:
+		design(id,ink,n)
+		return
 	match id:
 		1:
 			for k in range(-n*2,n*2,2):
@@ -83,12 +86,213 @@ func pattern(id:int,ink:Color,center:Vector2,scale_px:float,angle:int):
 					var tip = Vector2(sign_x*(1.1+sin(k*5.4)),y+sin(k*1.76))
 					poly([p,tip+Vector2(sign_x*2,-0.34),tip,tip+Vector2(sign_x*3,0.63),p+Vector2(0,1.25)],ink)
 
+# Coordinates are in pattern units so the same geometry works on the
+# thumbnail, placement board and the chassis texture at any rotation.
+func design(id:int,ink:Color,n:int):
+	var faint = Color(ink,0.45)
+	match id:
+		8:
+			for side in [-1,1]:
+				draw_rect(Rect2(side*0.65-0.48,-n,0.96,2*n),ink)
+				draw_rect(Rect2(side*1.43-0.08,-n,0.16,2*n),ink)
+		17,33:
+			for r in range(1,n):
+				if id==17:
+					draw_arc(Vector2.ZERO,r,0,TAU,96,ink,0.45+0.31*sin(r*1.24),false)
+				else:
+					for side in [-1,1]:
+						draw_arc(Vector2(side*2,0),r,0,TAU,80,ink,0.16,false)
+		19,27,51:
+			for j in 24:
+				var dir = Vector2.UP.rotated(j*TAU/24)
+				if id==19:
+					draw_line(dir*0.8,dir*n,ink,0.18,false)
+				elif id==27:
+					poly([Vector2.ZERO,dir*n,dir.rotated(PI/24)*n],ink)
+				else:
+					var length = n if j%2==0 else 3+sin(17*j)
+					poly([dir.rotated(-0.23)*1.1,dir*length,dir.rotated(0.23)*1.1],ink)
+			if id!=27:
+				draw_arc(Vector2.ZERO,1,0,TAU,36,ink,0.3,false)
+		30:
+			for j in range(-2*n,2*n):
+				draw_rect(Rect2(j*0.5,-n,0.24+0.18*cos(j*21),2*n),ink)
+		34,35:
+			for j in range(-2*n,2*n,2):
+				for sign_x in [-1,1]:
+					var dx = n*sign_x*(1.0 if id==34 else 0.58)
+					draw_line(Vector2(j-dx,-n),Vector2(j+dx,n),ink,0.24 if id==34 else 0.11,false)
+			if id==35:
+				for j in range(-n,n):
+					draw_line(Vector2(-n,j*1.724),Vector2(n,j*1.724),ink,0.11,false)
+		46:
+			for j in 6:
+				var points = PackedVector2Array()
+				for k in 97:
+					var a = TAU*k/96
+					points.append(Vector2(2*cos(a),n*sin(a)).rotated(j*PI/6))
+				draw_polyline(points,ink,0.12,false)
+				draw_circle(points[4+j*8],0.42,ink)
+		48:
+			for arm in 8:
+				var points = PackedVector2Array()
+				for k in range(n*12):
+					var r = k/12.0
+					points.append(Vector2.RIGHT.rotated(arm*PI/4+r*0.74)*r)
+				draw_polyline(points,ink,0.39,false)
+		49:
+			for side in [-1,1]:
+				for i in range(-n,n):
+					var base = Vector2(side*(2.8+0.6*cos(i*0.6)),i)
+					for lean in [-1,1]:
+						var v = Vector2(lean*0.85,-1.34)
+						poly([base,base+v*0.45+Vector2(0.31,0),base+v,base+v*0.45-Vector2(0.31,0)],ink)
+					draw_line(base,Vector2(side*(2.8+0.6*cos((i+1)*0.6)),i+1),ink,0.09,false)
+		50:
+			for y in range(-n,n,3):
+				var line = PackedVector2Array()
+				for x in range(-n*2,n*2):
+					line.append(Vector2(x*0.5,y+sin(x*329+y*71)*0.83))
+				draw_polyline(line,faint,0.57,false)
+				draw_polyline(line,ink,0.18,false)
+		_:
+			var count = ceili(n*0.5)
+			for row in range(-count,count+1):
+				for col in range(-count,count+1):
+					var c = Vector2(col*2,row*2)
+					var odd = (row+col)&1
+					var noise = sin(col*71.32+row*273.11)
+					tile(id,c,odd,row,noise,ink,faint)
+
+func tile(id:int,c:Vector2,odd:int,row:int,t:float,ink:Color,faint:Color):
+	match id:
+		9:
+			draw_rect(Rect2(c+Vector2(-0.4,odd-0.5),Vector2(0.8,1.26)),ink)
+		10:
+			for j in 2:
+				var p = c+Vector2(0,j)
+				var v = Vector2(2,1-2*odd)
+				draw_line(p+v*0.04+Vector2(0,odd),p+v*0.96+Vector2(0,odd),ink,0.64,false)
+		11:
+			for i in [-1,0,1]:
+				var v = Vector2(0.93,0) if odd else Vector2(0,0.93)
+				var p = c+v.orthogonal()*i*0.63
+				draw_line(p-v,p+v,ink,0.38,false)
+		12,41:
+			for j in 2:
+				var p = c+Vector2(j,j)
+				for r in ([1.0] if id==12 else [0.32,0.65,1.0]):
+					draw_arc(p,r,0,PI,16,ink,0.19 if id==12 else 0.12,false)
+		13:
+			for j in 2:
+				var p = c+Vector2(0,j)
+				draw_arc(p+Vector2(0.5,0),0.5,PI,TAU,12,ink,0.23,false)
+				draw_arc(p+Vector2(1.5,0),0.5,0,PI,12,ink,0.23,false)
+		14:
+			draw_circle(c,0.29,ink)
+			draw_arc(c,0.48,0,TAU,20,faint,0.12,false)
+			draw_line(c+Vector2(0.56,0),c+Vector2(1.44,0),faint,0.08,false)
+		15:
+			var v = Vector2(0.83,0.83 if odd else -0.83)
+			var u = v.orthogonal()*0.29
+			poly([c-v,c-u,c+v,c+u],ink)
+		16:
+			for i in 2:
+				for j in 2:
+					var p = c+Vector2(i,j)
+					draw_circle(p,0.29+0.19*sin(p.x+p.y*0.52),ink)
+		18,40:
+			for i in 4:
+				var v = Vector2.UP.rotated(i*PI/2)
+				if id==18:
+					poly([c,c+v,c+v+v.orthogonal()],ink)
+				else:
+					draw_arc(c+v*0.55,0.42,i*PI/2-PI/2,i*PI/2+PI/2,16,ink,0.33,false)
+		20:
+			draw_arc(c,0.85,0,TAU,24,ink,0.16,false)
+			draw_arc(c+Vector2.ONE,0.85,0,TAU,24,faint,0.22,false)
+		21:
+			for j in 2:
+				draw_rect(Rect2(c+Vector2(j,j),Vector2(1.82,0.82)),ink)
+		22,23:
+			if id==22:
+				if not (row&1):
+					poly([c+Vector2(0,-2),c+Vector2.RIGHT,c+Vector2(0,2),c+Vector2.LEFT],ink)
+			else:
+				poly([c+Vector2.UP,c+Vector2.RIGHT,c+Vector2.DOWN,c+Vector2.LEFT],ink if odd else faint)
+				for sign_x in [-1,1]:
+					draw_line(c+Vector2(1,0),c+Vector2(1+2*sign_x,2),ink,0.12,false)
+		24:
+			draw_arc(c,0.56,0,TAU,24,ink,0.34,false)
+			for i in 8:
+				var v = Vector2.UP.rotated(i*PI/4+odd*PI/8)
+				draw_line(c+v*0.62,c+v*0.96,ink,0.32,false)
+		25:
+			var p = c+Vector2(0,odd*0.7)
+			for j in 2:
+				draw_line(p+Vector2(-0.86,j),p+Vector2(0.86,j+0.47-odd*0.94),ink,0.55,false)
+		26,47:
+			var p = c+Vector2(t,cos(t*21))*0.72
+			draw_circle(p,0.16+0.08*t,ink)
+			if id==47:
+				draw_line(c,p,ink,0.09,false)
+				draw_line(p,c+Vector2(2,2*odd),ink,0.08,false)
+			elif t>0.35:
+				for v in [Vector2.RIGHT,Vector2.UP]:
+					draw_line(p-v*0.48,p+v*0.48,ink,0.09,false)
+		28:
+			for j in 4:
+				var v = sin(t*71+j*54)
+				if v>0:
+					draw_rect(Rect2(c+Vector2(j%2,j>>1),Vector2.ONE),ink if v>0.6 else faint)
+		29,45:
+			for i in 4:
+				var v = Vector2.UP.rotated(i*PI/2)
+				if id==29:
+					draw_line(c,c+v*0.72,ink,0.32,false)
+				else:
+					var end = c+v*0.85
+					poly([c,end+v.orthogonal()*0.55,end-v.orthogonal()*0.55],ink)
+		31:
+			for i in 3:
+				for j in range(1+int(absf(sin(t+i))*4)):
+					draw_rect(Rect2(c+Vector2(i*0.66,-j*0.39),Vector2(0.51,0.29)),ink)
+		32:
+			draw_polyline(PackedVector2Array([c,c+Vector2(0.5,0),c+Vector2(0.86,-1),c+Vector2(1.24,0.83),c+Vector2(1.5,0),c+Vector2(2,0)]),ink,0.15,false)
+		36:
+			for j in 4:
+				draw_rect(Rect2(c+Vector2(t,j*0.5),Vector2(1.23+cos(j+t*8),0.13+0.22*absf(t))),ink if j%2 else faint)
+		37:
+			var offset = 0 if t>0 else 2
+			var start = 0.0 if t>0 else PI/2
+			draw_arc(c+Vector2(offset,0),1,start,start+PI/2,16,ink,0.31,false)
+			draw_arc(c+Vector2(2-offset,2),1,start+PI,start+PI*1.5,16,ink,0.31,false)
+		38:
+			var p = c+Vector2(row&1,0)
+			draw_circle(p+Vector2(0,0.3),0.48,ink)
+			for i in 4:
+				draw_circle(p+Vector2.UP.rotated(i*0.68-1.02)*0.8,0.19,ink)
+		39:
+			for i in 6:
+				draw_circle(c+Vector2.UP.rotated(i*PI/3)*0.61,0.29,ink)
+			draw_circle(c,0.18,ink)
+		42:
+			c.x += row&1
+			poly([c+Vector2(0,-0.9),c+Vector2(0.65,-0.9),c+Vector2(0,-0.1),c+Vector2(0.48,-0.1),c+Vector2(-0.4,0.9),c+Vector2(-0.14,0.17),c+Vector2(-0.61,0.17)],ink)
+		43:
+			draw_polyline(PackedVector2Array([c,c+Vector2(1,-1),c+Vector2(2,0)]),ink,0.52,false)
+		44:
+			draw_polyline(PackedVector2Array([c,c+Vector2(0,-1),c+Vector2(1,-1),c+Vector2(1,0),c+Vector2(2,0)]),ink,0.36,false)
+
 func poly(points:Array,color:Color):
 	draw_colored_polygon(PackedVector2Array(points),color)
 
 func symbol(id:int,center:Vector2,span:float,angle:float,ink:Color,number:int):
 	draw_set_transform(center,angle,Vector2.ONE*span/100.0)
 	var edge = BORDER if ink.get_luminance()>0.22 else Color("f1f5ff")
+	if id>=8:
+		Parts.Livery.BadgeArt.paint(self,id-8,ink,edge)
+		return
 	match id:
 		0:
 			var f = font if font else ThemeDB.fallback_font

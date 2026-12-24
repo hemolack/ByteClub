@@ -14,6 +14,23 @@ func _draw():
 		"logo":
 			draw_colored_polygon(PackedVector2Array([Vector2(0,4),Vector2(24,4),Vector2(21,9),Vector2(9,9),Vector2(3,20),Vector2(-2,20),Vector2(4,9),Vector2(-3,9)]),tint)
 			draw_colored_polygon(PackedVector2Array([Vector2(10,11),Vector2(20,11),Vector2(17,16),Vector2(13,16),Vector2(16,20),Vector2(10,20),Vector2(7,16)]),tint)
+		"undo","redo":
+			if kind=="redo":
+				draw_set_transform(Vector2(size.x,0),0,Vector2(-size.x,size.y)/24)
+			line([9,4,3,10,9,16])
+			line([4,10,16,10,19,11,21,14,21,17,19,20,16,21,12,21])
+		"library":
+			line([2,20,2,4,10,4,13,7,22,7,22,20,2,20])
+			line([2,10,22,10])
+		"mirror":
+			line([9,5,2,18,9,18,9,5])
+			line([15,5,22,18,15,18,15,5])
+			line([12,2,12,22],1.3)
+		"joint":
+			line([3,7,9,7,9,17,3,17,3,7])
+			line([15,7,21,7,21,17,15,17,15,7])
+			line([12,4,12,20])
+			line([9,12,15,12])
 		"frame":
 			line([2,7,12,2,22,7,12,12,2,7,2,17,12,22,22,17,22,7])
 			line([12,12,12,22])
@@ -56,6 +73,10 @@ func _draw():
 		"rotate":
 			draw_arc(Vector2(12,12),9,-1.57,3.65,36,tint,2,true)
 			line([6,14,4,8,0,13])
+		"network":
+			circle(12,12,10)
+			line([2,12,22,12])
+			line([12,2,9,6,8,12,9,18,12,22,15,18,16,12,15,6,12,2])
 		"battle":
 			line([3,2,8,3,20,18,17,21,3,7,3,2])
 			line([21,2,16,3,4,18,7,21,21,7,21,2])

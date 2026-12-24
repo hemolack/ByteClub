@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Parts = preload("res://parts.gd")
+const S = Parts.Structure
 const W = Parts.Weapon
 # Tuned game values in the same order as the source catalog.
 const SOURCE_HP = [42,64,36,32,0,58]
@@ -14,14 +15,14 @@ static func register(b:Dictionary,part:Dictionary,kind:String,title:String,hp:fl
 	return part
 
 static func location(b:Dictionary,m:Dictionary) -> Vector2:
-	var p = Parts.mount_pos(b.build.frame,m)
+	var p = Parts.position(b.build,m)
 	var scale = Vector2(b.s.width,b.s.length) if b.build.frame<=Parts.Frame.BULWARK else Vector2.ONE
 	return Vector2(p.x,p.z)*scale
 
 static func initialize(b:Dictionary):
 	b.merge({"damage_revision":0,"components":[],"packs":[],"air_units":[],"hyd_units":[],"panels":[],"wheels":[],
 		"fire":0.0,"offline":0,"storage":float(b.build.sources),"held_by":-1,"cage":false})
-	b.frame = register(b,{},"frame",Parts.options.frame[b.build.frame][0],b.s.hp,Vector2.ZERO)
+	b.frame = register(b,{},"frame",Parts.frame_name(b.build),b.s.hp,Vector2.ZERO)
 	for i in b.build.sources:
 		var x = ((i+0.5)/b.build.sources-0.5)*1.42
 		var pack = {"burn":0.0,"ignited":false,"watts":0.0}
@@ -49,7 +50,36 @@ static func initialize(b:Dictionary):
 		var title = CORNERS[i]+(" tread" if b.build.drive==3 else " wheel")
 		var hp = [24,19,22,84][b.build.drive]
 		b.wheels.append(register(b,{},"drive",title,hp,Vector2(-1.32 if i<2 else 1.32,0.81 if i%2 else -0.81)))
+	b.motors = []
+	b.supports = []
+	b.joints = []
+	if b.s.has("design"):
+		initialize_custom(b)
 	refresh(b)
+
+static func initialize_custom(b:Dictionary):
+	var d = b.build.custom
+	b.dents = PackedVector3Array([Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO])
+	for i in b.panels.size():
+		var skin = b.s.design.skins[i]
+		b.panels[i].hp = float(skin.hp)
+		b.panels[i].max_hp = float(skin.hp)
+		b.panels[i].title += " / "+Parts.MATERIALS[skin.id][0]
+	for i in 2:
+		b.motors.append(register(b,{},"motor",["Right motor","Left motor"][i],30,Vector2.ZERO))
+	for item in S.hardware(b.build):
+		var parts = [b.wheels,b.motors,b.packs,b.air_units,b.hyd_units,b.arms,b.tools][item.kind]
+		var part = parts[item.index]
+		part.pos = item.p*S.STEP
+		part.zone = S.segment(d,item.p.y)
+	for beam in d.braces:
+		var a = S.point(beam)*S.STEP
+		var q = Vector2(beam[2],beam[3])*S.STEP
+		var part = {"a":a,"q":q,"zone":S.segment(d,beam[1])}
+		b.supports.append(register(b,part,"brace","Brace %d"%(1+b.supports.size()),b.s.hp*0.24,(a+q)/2))
+	for j in d.joints:
+		var hinge = {"mode":j[1],"limit":deg_to_rad(j[2]),"angle":0.0,"cool":0.0,"zone":1+b.joints.size()}
+		b.joints.append(register(b,hinge,"joint",S.MODES[j[1]]+" hinge",b.s.hp*0.32,Vector2(0,j[0]*S.STEP)))
 
 static func condition(part:Dictionary) -> float:
 	return part.hp/part.max_hp
@@ -57,9 +87,12 @@ static func condition(part:Dictionary) -> float:
 static func update_drive(b:Dictionary):
 	var right = condition(b.wheels[0])+condition(b.wheels[1])
 	var left = condition(b.wheels[2])+condition(b.wheels[3])
+	if not b.motors.is_empty():
+		right *= condition(b.motors[0])
+		left *= condition(b.motors[1])
 	b.wheel = (left+right)*0.25
 	b.pull = (left-right)*0.5
-	if b.lost>=3:
+	if b.lost>=3 or b.wheel<=0:
 		b.out = "Drive destroyed"
 
 # Recompute the live bus after a fault. Pressure is assigned in mount order.
@@ -91,6 +124,9 @@ static func refresh(b:Dictionary):
 	var hydraulic = 0
 	var pump_load = 0
 	var demand:int = 95+b.s.drive
+	for hinge in b.joints:
+		if hinge.mode and hinge.hp>0:
+			demand += 360
 	b.cage = false
 	b.offline = 0
 	for part in b.components:
@@ -149,12 +185,17 @@ static func damage(b:Dictionary,part:Dictionary,amount:float,event:Dictionary):
 			event.strip = true
 			event.plate = b.panels.find(part)
 			b.plates += 1
-			b.mass -= Parts.options.armor[b.build.armor][3]*b.build.thickness*0.35
+			b.mass -= b.s.design.skins[event.plate].mass if b.s.has("design") else Parts.options.armor[b.build.armor][3]*b.build.thickness*0.35
 		elif part.kind=="drive":
 			event.wheel = b.wheels.find(part)
 			b.lost += 1
-			b.mass -= Parts.options.drive[b.build.drive][3]*(0.10 if b.build.drive==3 else 0.25)
-	if part.kind=="drive":
+			b.mass -= Parts.options.drive[b.build.drive][3]*0.15 if b.s.has("design") else Parts.options.drive[b.build.drive][3]*(0.10 if b.build.drive==3 else 0.25)
+		elif part.kind=="joint":
+			b.mass = maxf(1,b.mass-b.s.design.zones[part.zone])
+			for attached in b.components:
+				if attached.get("zone",0)>=part.zone and attached.hp>0:
+					damage(b,attached,attached.hp,{})
+	if part.kind in ["drive","motor"]:
 		update_drive(b)
 	if part.hp<=0 or part.kind=="source":
 		refresh(b)
@@ -195,16 +236,44 @@ static func hit(b:Dictionary,e:Dictionary,point:Vector2):
 	var side = int(point.x>=0)
 	var kinetic = e.has("joules")
 	var wear:float = e.damage*0.75+e.joules*0.008 if kinetic else e.damage
+	if b.s.has("design") and not e.get("fire",false):
+		var idx = side*2+int(point.y>0)
+		var contact = point
+		var nearest_distance = INF
+		for cell in b.s.design.cells:
+			if cell.side!=side or (cell.zone and b.joints[cell.zone-1].hp<=0):
+				continue
+			if Geometry2D.is_point_in_polygon(point/S.STEP,cell.poly):
+				contact = point
+				break
+			for i in cell.poly.size():
+				var edge = Geometry2D.get_closest_point_to_segment(point,cell.poly[i]*S.STEP,cell.poly[i-1]*S.STEP)
+				if edge.distance_squared_to(point)<nearest_distance:
+					nearest_distance = edge.distance_squared_to(point)
+					contact = edge
+		var dent = b.dents[idx]
+		var depth = minf(0.23,dent.z+wear*0.002)
+		b.dents[idx] = Vector3(contact.x,contact.y,depth)
 	if covered(b,side):
 		# A plate sacrifices itself to stop the entire strike. Only a new
 		# impact on this same side can hit the hull or the parts beneath.
-		e.surface = b.build.armor
+		e.surface = b.s.design.skins[side].id if b.s.has("design") else b.build.armor
 		e.plate = side
 		e.armor_damage = minf(wear,b.panels[side].hp)
 		e.damage = 0.0
 		damage(b,b.panels[side],e.armor_damage,e)
 		return
 	e.surface = b.build.base
+	if b.s.has("design"):
+		var zone = S.segment(b.build.custom,point.y/S.STEP)
+		for brace in b.supports:
+			if brace.hp>0 and brace.zone==zone and Geometry2D.get_closest_point_to_segment(point,brace.a,brace.q).distance_to(point)<0.41:
+				var intercepted = minf(brace.hp,e.damage*0.6)
+				damage(b,brace,intercepted,e)
+				e.damage -= intercepted
+				break
+		if zone>0:
+			damage(b,b.joints[zone-1],e.damage*1.25,e)
 	b.hp = maxf(0,b.hp-e.damage)
 	if e.get("hazard","")=="RAIL":
 		damage(b,b.frame,e.damage*0.8,e)
@@ -220,8 +289,11 @@ static func hit(b:Dictionary,e:Dictionary,point:Vector2):
 	var exposure = absf(point.x)/b.s.width
 	if kinetic and not b.s.body and w!=W.OVER and (low or (exposure>=0.79 and e.pitch<=15)):
 		var wheel = b.wheels[side*2+int(point.y>0)]
+		if b.s.has("design"):
+			wheel = nearest(b.wheels,point,0.95)
 		var cut:float = (e.joules/1050.0+wear/90.0)*(1.35 if low else 0.79)
-		damage(b,wheel,cut*24.0*(0.48 if exposure<0.68 else 1.0),e)
+		if not wheel.is_empty():
+			damage(b,wheel,cut*24.0*(0.48 if exposure<0.68 else 1.0),e)
 	# Piercing tools can reach the power bay through a breach. Otherwise
 	# only rear strikes can reach a pack beyond the immediate contact.
 	var piercing = w in [W.CRUSH,W.HAMMER_SAW]
@@ -231,7 +303,7 @@ static func hit(b:Dictionary,e:Dictionary,point:Vector2):
 		target = nearest(b.packs,point,INF)
 	if target.is_empty():
 		var aim = point*0.48 if overhead else point
-		target = nearest(b.arms+b.tools+b.air_units+b.hyd_units+b.packs,aim,1.24 if overhead else 1.03)
+		target = nearest(b.arms+b.tools+b.air_units+b.hyd_units+b.packs+b.motors,aim,1.24 if overhead else 1.03)
 	if target.is_empty() and point.y<0:
 		target = nearest(b.packs,point,INF)
 	if target.is_empty() and b.s.body:

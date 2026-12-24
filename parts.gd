@@ -4,6 +4,7 @@ extends RefCounted
 enum Frame { BOX, SPRINT, BULWARK, WEDGE, INVERTIBLE, SHELL, RING, JOINT }
 enum Weapon { SAW, HAMMER, TWIN, FLAME, EMPTY_MOUNT, DISK, DRUM, EGG, UNDER, MID,
 	OVER, SHELL, RING, AIR, HYDRAULIC, LIFT, HAMMER_SAW, AXE, CRUSH, GRAB, CLAMP, PLATTER }
+const Structure = preload("res://structure.gd")
 const Livery = preload("res://livery.gd")
 const BODY = {Frame.SHELL:Weapon.SHELL, Frame.RING:Weapon.RING}
 const VERTICAL = [Weapon.DISK,Weapon.DRUM,Weapon.EGG]
@@ -11,7 +12,8 @@ const HORIZONTAL = [Weapon.TWIN,Weapon.UNDER,Weapon.MID,Weapon.OVER,Weapon.PLATT
 const LAUNCHERS = [Weapon.AIR,Weapon.HYDRAULIC,Weapon.LIFT]
 const OVERHEAD = [Weapon.HAMMER,Weapon.AXE,Weapon.HAMMER_SAW]
 const GRAPPLES = [Weapon.CRUSH,Weapon.GRAB,Weapon.CLAMP]
-const TORCH = 5
+enum Tool { NONE, FLIP, NET, CAGE, EMP, TORCH }
+const TORCH = Tool.TORCH
 const TOOL_WATTS = [0,240,120,0,380,290]
 const METERS = 0.33
 const DEFAULT = {
@@ -106,6 +108,7 @@ const GROUPS = {
 		["Control",[Weapon.CRUSH,Weapon.GRAB,Weapon.CLAMP,Weapon.FLAME]]]
 }
 const TUNE = {"thickness":"Plate thickness","motor":"Drive power","output":"Weapon power","aim":"AI tactics"}
+const ORIGINAL_RIVALS = 11
 const RIVALS = [
 	["Scrapjack",100,"Rookie",{"paint":1,"weapon":1,"drive":1,"frame":1,"tool":0,"output":2,"thickness":1}],
 	["Spider",150,"Club",{"paint":4,"weapon":0,"drive":2,"tool":2,"aim":1,"armor":1,"frame":1}],
@@ -113,14 +116,56 @@ const RIVALS = [
 	["Kiln",325,"Pro",{"paint":1,"trim":1,"frame":2,"weapon":3,"armor":3,"base":2,"tool":3,"aim":2,"power":2,"drive":3}],
 	["Blackout",500,"Elite",{"paint":6,"weapon":2,"armor":4,"base":4,"power":3,"drive":2,"tool":4,"thickness":4,"motor":4,"output":5,"aim":1}],
 	["Skidplate",135,"Club",{"frame":Frame.WEDGE,"weapon":Weapon.UNDER,"tool":0,"paint":2}],
-	["Switchback",170,"Club",{"frame":Frame.INVERTIBLE,"weapon":Weapon.DRUM,"armor":1,"tool":2,"paint":5}],
+	["Switchback",170,"Club",{"frame":Frame.INVERTIBLE,"weapon":[[Weapon.DRUM],[Weapon.SAW,0,-100,180]],"armor":1,"tool":2,"paint":5}],
 	["Catapult",200,"Regional",{"frame":Frame.JOINT,"weapon":Weapon.AIR,"armor":1,"base":1,"tool":0,"paint":7}],
 	["Cyclone",280,"Regional",{"frame":Frame.SHELL,"weapon":Weapon.SHELL,"armor":2,"base":2,"tool":0,"paint":3}],
 	["Orbit",350,"Pro",{"frame":Frame.RING,"weapon":Weapon.RING,"armor":3,"power":2,"tool":4,"paint":4}],
-	["Vice",375,"Pro",{"frame":Frame.BULWARK,"weapon":Weapon.GRAB,"tool":TORCH,"armor":3,"drive":3,"paint":1} ]
+	["Vice",375,"Pro",{"frame":Frame.BULWARK,"weapon":[[Weapon.GRAB],[Weapon.CLAMP,0,50]],"tool":TORCH,"armor":3,"drive":3,"paint":1}],
+
+	# New practice builds. A single ID uses the default position. Each grouped
+	# mount supplies [id, x, z, yaw, pitch] with trailing defaults from mount().
+	# Light
+	["Peapod",110,"Rookie",{"frame":Frame.SPRINT,"weapon":Weapon.EGG,"tool":Tool.NONE,"armor":1,"power":0,"aim":2,"output":2,"paint":5,"trim":1}],
+	["Jackknife",160,"Club",{"frame":Frame.WEDGE,"weapon":Weapon.LIFT,"tool":Tool.TORCH,"base":1,"armor":1,"drive":1,"paint":0,"trim":1}],
+	["Hatchet",185,"Club",{"frame":Frame.JOINT,"weapon":Weapon.AXE,"tool":Tool.NET,"base":4,"armor":2,"drive":2,"power":2,"aim":1,"paint":6,"trim":2}],
+	["Gyro",245,"Regional",{"frame":Frame.INVERTIBLE,"weapon":Weapon.DISK,"tool":Tool.FLIP,"armor":4,"base":4,"drive":1,"power":2,"motor":4,"paint":3,"trim":3}],
+	# Middle
+	["Bouncer",130,"Rookie",{"frame":Frame.BOX,"weapon":Weapon.MID,"tool":Tool.CAGE,"armor":1,"thickness":3,"motor":2,"paint":2,"trim":1}],
+	["Overhang",155,"Club",{"frame":Frame.SPRINT,"weapon":Weapon.OVER,"tool":Tool.NET,"armor":2,"base":2,"aim":1,"paint":7,"trim":3}],
+	["Mantis",190,"Club",{"frame":Frame.JOINT,"weapon":Weapon.HAMMER_SAW,"tool":Tool.CAGE,"armor":2,"power":2,"drive":2,"aim":2,"paint":5,"trim":2}],
+	["Sidewinder",210,"Regional",{"frame":Frame.INVERTIBLE,"weapon":[[Weapon.PLATTER,100,0,90],[Weapon.SAW,-100,0,270]],"tool":Tool.EMP,"armor":1,"power":2,"drive":2,"aim":1,"paint":6,"trim":3}],
+	["Scald",255,"Regional",{"frame":Frame.BOX,"weapon":Weapon.CLAMP,"tool":[[Tool.TORCH,-74,96,15],[Tool.NET,74,96,345]],"armor":2,"base":2,"power":2,"output":4,"paint":1,"trim":1}],
+	["Springheel",285,"Regional",{"frame":Frame.WEDGE,"weapon":Weapon.HYDRAULIC,"tool":Tool.NET,"armor":4,"base":4,"power":2,"drive":0,"motor":4,"paint":4,"trim":4}],
+	["Ripcord",360,"Pro",{"frame":Frame.BULWARK,"weapon":[[Weapon.DRUM],[Weapon.AXE,0,-100,180]],"tool":Tool.FLIP,"armor":4,"base":1,"power":2,"aim":1,"paint":0,"trim":2}],
+	# Cruiser
+	["Tow Truck",140,"Rookie",{"frame":Frame.BULWARK,"weapon":Weapon.LIFT,"tool":Tool.CAGE,"base":2,"armor":2,"power":1,"drive":3,"motor":2,"paint":0,"trim":0}],
+	["Cold Snap",200,"Club",{"frame":Frame.BOX,"weapon":Weapon.CRUSH,"tool":Tool.EMP,"armor":2,"power":2,"drive":3,"thickness":3,"paint":4,"trim":3}],
+	["Kickback",235,"Regional",{"frame":Frame.WEDGE,"weapon":[[Weapon.AIR],[Weapon.UNDER,0,-100,180]],"tool":Tool.CAGE,"armor":2,"power":5,"drive":0,"aim":2,"paint":3,"trim":2}],
+	["Crossfire",270,"Regional",{"frame":Frame.INVERTIBLE,"weapon":[[Weapon.FLAME,-74,100,15],[Weapon.FLAME,74,100,345]],"tool":[[Tool.FLIP,0,100],[Tool.NET,0,-100,180]],"base":2,"armor":2,"power":5,"aim":2,"paint":1,"trim":0}],
+	["Flywheel",300,"Regional",{"frame":Frame.RING,"weapon":Weapon.RING,"tool":Tool.NONE,"armor":3,"power":5,"thickness":3,"drive":1,"aim":1,"paint":2,"trim":4}],
+	["Sundial",345,"Pro",{"frame":Frame.SHELL,"weapon":Weapon.SHELL,"tool":Tool.EMP,"armor":2,"base":2,"power":2,"drive":3,"thickness":4,"motor":4,"paint":7,"trim":1}],
+	["Tripwire",390,"Pro",{"frame":Frame.JOINT,"weapon":[[Weapon.EGG],[Weapon.HAMMER,0,45]],"tool":[[Tool.NET,76,100,345],[Tool.TORCH,-76,100,15]],"armor":3,"base":2,"power":2,"drive":2,"aim":1,"paint":5,"trim":3}],
+	["Split End",465,"Elite",{"frame":Frame.SPRINT,"weapon":[[Weapon.DISK,-62,100],[Weapon.DISK,62,100]],"tool":Tool.CAGE,"base":2,"armor":3,"power":2,"output":5,"thickness":3,"motor":4,"paint":6,"trim":1}],
+	# Heavy
+	["Roadblock",165,"Rookie",{"frame":Frame.BULWARK,"weapon":Weapon.HAMMER,"tool":Tool.CAGE,"armor":3,"base":2,"power":1,"drive":3,"thickness":3,"motor":2,"paint":2,"trim":2}],
+	["Tugboat",210,"Club",{"frame":Frame.WEDGE,"weapon":Weapon.GRAB,"tool":[[Tool.FLIP,-70,100],[Tool.CAGE,0,0]],"armor":3,"base":3,"power":5,"drive":3,"thickness":3,"paint":4,"trim":2}],
+	["Sawtooth",245,"Regional",{"frame":Frame.JOINT,"weapon":[[Weapon.SAW,-66,100],[Weapon.SAW,66,100]],"tool":Tool.NET,"armor":3,"base":3,"power":5,"drive":0,"thickness":4,"aim":1,"paint":1,"trim":3}],
+	["Bedrock",280,"Regional",{"frame":Frame.BOX,"weapon":Weapon.HYDRAULIC,"tool":Tool.CAGE,"armor":3,"base":2,"power":5,"drive":3,"thickness":3,"paint":3,"trim":0}],
+	["Backdraft",315,"Pro",{"frame":Frame.INVERTIBLE,"weapon":[[Weapon.MID],[Weapon.FLAME,0,-100,180]],"tool":Tool.EMP,"armor":3,"base":3,"power":5,"thickness":4,"aim":2,"paint":6,"trim":2}],
+	["Night Shift",335,"Pro",{"frame":Frame.SHELL,"weapon":Weapon.SHELL,"tool":Tool.NONE,"armor":3,"base":3,"power":5,"drive":3,"thickness":4,"paint":6,"trim":4}],
+	["Turnstile",360,"Pro",{"frame":Frame.RING,"weapon":Weapon.RING,"tool":Tool.EMP,"armor":3,"base":3,"power":2,"thickness":5,"drive":0,"motor":4,"paint":5,"trim":0}],
+	["Deadbolt",400,"Pro",{"frame":Frame.BULWARK,"weapon":Weapon.CRUSH,"tool":[[Tool.TORCH,76,100,345],[Tool.CAGE,0,0]],"armor":3,"base":2,"power":5,"drive":3,"thickness":3,"paint":7,"trim":2}],
+	["High Noon",455,"Elite",{"frame":Frame.WEDGE,"weapon":[[Weapon.OVER,0,20],[Weapon.LIFT]],"tool":Tool.NET,"armor":3,"base":3,"power":2,"drive":2,"thickness":5,"output":4,"aim":1,"paint":0,"trim":3}],
+	["Iron Choir",495,"Elite",{"frame":Frame.JOINT,"weapon":[[Weapon.DRUM],[Weapon.HAMMER_SAW,0,45],[Weapon.AXE,0,-100,180]],"tool":Tool.CAGE,"armor":3,"base":2,"power":2,"drive":3,"thickness":4,"output":4,"paint":4,"trim":1}],
+	# Open originals exceed 100 kg. Only their legal refits enter capped classes.
+	["Freight Train",300,"Regional",{"frame":Frame.BULWARK,"weapon":[[Weapon.HYDRAULIC],[Weapon.HAMMER,0,45]],"tool":Tool.CAGE,"armor":3,"base":3,"power":5,"drive":3,"thickness":5,"paint":3,"trim":1}],
+	["Coal Fire",365,"Pro",{"frame":Frame.BOX,"weapon":[[Weapon.GRAB],[Weapon.FLAME,-80,90,15],[Weapon.FLAME,80,90,345]],"tool":[[Tool.NET,0,-100,180],[Tool.CAGE,0,0],[Tool.FLIP,70,-100,180]],"armor":3,"base":3,"power":5,"drive":3,"thickness":5,"aim":2,"paint":1,"trim":2}],
+	["Aftershock",420,"Pro",{"frame":Frame.WEDGE,"weapon":[[Weapon.DISK],[Weapon.AIR,0,-100,180],[Weapon.AXE,-100,0,270]],"tool":Tool.EMP,"armor":3,"base":3,"power":5,"drive":3,"thickness":5,"output":4,"paint":5,"trim":4}],
+	["Four Corners",500,"Elite",{"frame":Frame.INVERTIBLE,"weapon":[[Weapon.MID],[Weapon.DRUM,0,-100,180],[Weapon.SAW,100,0,90],[Weapon.SAW,-100,0,270]],"tool":Tool.EMP,"armor":3,"base":3,"power":5,"drive":0,"thickness":5,"aim":1,"paint":7,"trim":3}],
+	["Scrap Press",550,"Elite",{"frame":Frame.JOINT,"weapon":[[Weapon.CRUSH],[Weapon.HAMMER_SAW,0,50],[Weapon.UNDER,0,-100,180]],"tool":[[Tool.TORCH,-75,95,15],[Tool.CAGE,0,0]],"armor":3,"base":3,"power":5,"drive":3,"thickness":5,"output":5,"paint":6,"trim":0}]
 ]
 
-const EMPTY = {"armor":5, "drive":4, "power":4}
+const EMPTY = {"armor":5, "drive":Structure.EMPTY_DRIVE, "power":4}
 # Peak output in game watts, matching the source catalog above.
 const OUTPUT = [3200,2800,5300,7200,0,6500]
 const AIR_CAP = 1500
@@ -169,6 +214,7 @@ static func has_weapon(b:Dictionary,ids:Array) -> bool:
 
 static func fit(b:Dictionary,key:String,index:int):
 	if key=="frame":
+		b.erase("custom")
 		if b.frame==index:
 			return
 		b.weapons = b.weapons.filter(func(m): return not integrated(m.id))
@@ -219,6 +265,8 @@ static func missing(b:Dictionary) -> String:
 		return "drive"
 	if b.weapons.is_empty():
 		return "weapon"
+	if b.has("custom") and Structure.clearance(b)!="":
+		return "frame"
 	return "power" if not stats(b).ready else ""
 
 # Only legacy profiles and CPU templates get automatic provisioning.
@@ -235,7 +283,7 @@ static func provision(b:Dictionary):
 		b.sources += 1
 		s = stats(b)
 
-static func migrate(saved:Dictionary,machines:Array,wins:=0) -> Dictionary:
+static func migrate(saved:Dictionary,machines:Array,wins:=0,progress:Dictionary={}) -> Dictionary:
 	if not saved.has("look"):
 		saved = saved.duplicate(true)
 		saved.look = Livery.legacy()
@@ -247,7 +295,7 @@ static func migrate(saved:Dictionary,machines:Array,wins:=0) -> Dictionary:
 		saved.erase("tool")
 		saved.utilities = legacy_tool(tool)
 	if saved.has("weapons"):
-		return saved if valid(saved,machines,wins) else {}
+		return saved if valid(saved,machines,wins,progress) else {}
 	var id = saved.get("weapon")
 	var side = saved.get("mount")
 	if not id is int or not side is int or side<0 or side>2:
@@ -261,7 +309,7 @@ static func migrate(saved:Dictionary,machines:Array,wins:=0) -> Dictionary:
 	b.sources = 0 if b.get("power")==EMPTY.power else 1
 	b.air = 0
 	b.hydraulics = 0
-	if not valid(b,machines,wins):
+	if not valid(b,machines,wins,progress):
 		return {}
 	provision(b)
 	return b
@@ -274,22 +322,25 @@ static func legacy_tool(id:int) -> Array:
 static func rival(i:int) -> Dictionary:
 	var b = starter()
 	var spec = RIVALS[i][3].duplicate()
-	var id = spec.weapon
+	var weapons = spec.weapon
+	var tools = spec.tool
 	spec.erase("weapon")
-	b.utilities = legacy_tool(spec.tool)
 	spec.erase("tool")
 	b.merge(spec,true)
-	b.weapons = [mount(id,0,0 if integrated(id) else 100)]
 	b.name = RIVALS[i][0]
-	if b.name=="Switchback":
-		b.weapons.append(mount(Weapon.SAW,0,-100,180))
-	if b.name=="Vice":
-		b.weapons.append(mount(Weapon.CLAMP,0,50))
+	if weapons is Array:
+		b.weapons = weapons.map(func(row):return mount.callv(row))
+	else:
+		b.weapons = [mount(weapons,0,0 if integrated(weapons) else 100)]
+	b.utilities = tools.map(func(row):return mount.callv(row)) if tools is Array else legacy_tool(tools)
+	if i>=ORIGINAL_RIVALS:
+		b.look.decals[0].number = i+1
+		b.look.finish = i%2
 	provision(b)
 	return b
 
-static func valid(b:Dictionary,machines:Array,wins:=0) -> bool:
-	if not Livery.valid(b.get("look"),wins):
+static func valid(b:Dictionary,machines:Array,wins:=0,progress:Dictionary={},check_unlocks:=true) -> bool:
+	if not Livery.valid(b.get("look"),wins,progress,check_unlocks):
 		return false
 	if typeof(b.get("name"))!=TYPE_STRING or b.name.strip_edges().is_empty():
 		return false
@@ -312,6 +363,12 @@ static func valid(b:Dictionary,machines:Array,wins:=0) -> bool:
 	for m in b.utilities:
 		if not valid_mount(m,"tool",machines) or m.id==0:
 			return false
+	if b.has("custom"):
+		if b.frame!=0 or Structure.decode(b.custom).is_empty():
+			return false
+		for pair in b.custom.skins:
+			if pair[0]>=0 and pair[0] not in machines:
+				return false
 	var bodies = 0
 	for m in b.weapons:
 		if not valid_mount(m,"weapon",machines) or m.id==Weapon.EMPTY_MOUNT:
@@ -346,13 +403,16 @@ static func mount_pos(frame:int,m:Dictionary) -> Vector3:
 
 # Length and drop of the utility fork's support. Interior mounts run
 # along the roof to the selected edge before descending to floor level.
-static func fork_support(frame:int,m:Dictionary) -> Vector2:
-	var pos = mount_pos(frame,m)
+static func fork_support(frame:int,m:Dictionary,b:Dictionary={}) -> Vector2:
+	var pos = mount_pos(frame,m) if b.is_empty() else position(b,m)
 	var yaw = deg_to_rad(m.yaw)
 	var d = Vector2(-sin(yaw),cos(yaw))
 	var p = Vector2(pos.x,pos.z)
 	var length = 0.21
-	if frame in BODY:
+	if b.has("custom"):
+		while length<4 and Structure.inside(b.custom,(p+d*length)/Structure.STEP):
+			length += 0.1
+	elif frame in BODY:
 		var along = p.dot(d)
 		length += sqrt(maxf(0.0,1.9*1.9-p.length_squared()+along*along))-along
 	elif pos.y>=1.5:
@@ -422,6 +482,13 @@ static func stats(b:Dictionary) -> Dictionary:
 				"hub":hub,"omega":sqrt(2.0*joules/inertia),"capacity":joules})
 	var hp = f[5]+base[4]
 	var plate_hp = roundi(a[4]*b.thickness*0.95)
+	var design = {}
+	if b.has("custom"):
+		design = Structure.analyze(b,options)
+		mass = design.mass
+		hp = design.hp
+		plate_hp = (design.skins[0].hp+design.skins[1].hp)*0.5
+		tool_load += design.watts
 	var speed:float = 5.3*d[4]*sqrt(31.0/mass)*(0.64+0.12*b.motor)*sqrt(p[5])
 	var drive = ceili(mass*(12+1.55*b.motor*b.motor)*(1.12 if b.drive==3 else 1.0)) if b.drive!=EMPTY.drive else 0
 	var auxiliary = 95+tool_load+ceili(total.z*0.3)
@@ -429,9 +496,61 @@ static func stats(b:Dictionary) -> Dictionary:
 	var available:int = OUTPUT[b.power]*b.sources
 	var ready:bool = draw<=available and total.y<=AIR_CAP*b.air and total.z<=HYD_CAP*b.hydraulics
 	var runtime:float = p[4]*b.sources*1000.0/draw
-	return {"mass":mass,"hp":hp,"plate_hp":plate_hp,"speed":speed,"turn":d[5]*3.15*sqrt(33.0/mass),
+	var result = {"mass":mass,"hp":hp,"plate_hp":plate_hp,"speed":speed,"turn":d[5]*3.15*sqrt(33.0/mass),
 		"grip":d[6]*mass/32.0,"dps":dps,"arms":arms,"tools":tools,"cage":cage,"heat":base[5] if b.armor==EMPTY.armor else a[5],"runtime":runtime,
 		"radius":1.86 if b.frame in BODY else 1.35+0.54*(f[3]-1),"width":f[3],"length":f[4],
 		"body":b.frame in BODY,"invertible":b.frame in [Frame.INVERTIBLE,Frame.RING],
 		"systems":systems,"draw":draw,"available":available,"drive":drive,"auxiliary":auxiliary,
 		"weapon_watts":total.x,"air":total.y,"hydraulics":total.z,"ready":ready}
+
+	if not design.is_empty():
+		result.design = design
+		result.grip *= design.balance
+		result.turn *= clampf(sqrt(1.34/design.yaw)*design.balance,0.55,1.25)
+		result.radius = sqrt(design.area/PI)*Structure.STEP
+	return result
+
+static func frame_name(b:Dictionary) -> String:
+	return b.custom.name if b.has("custom") else options.frame[b.frame][0]
+
+# Standalone chassis have no robot loadout. Slots belong to the robot or
+# its complete blueprint, even when the frame came from an older design.
+static func frame_draft(doc:Dictionary={}) -> Dictionary:
+	if doc.is_empty():
+		return {"custom":Structure.blank(),"base":0,"armor":0,"thickness":2}
+	var shape = doc.shape.duplicate(true)
+	shape.slots = []
+	return {"custom":shape,"base":doc.base,"armor":doc.armor,"thickness":doc.thickness}
+
+static func design_of(b:Dictionary) -> Dictionary:
+	var shape = b.custom.duplicate(true)
+	shape.slots = []
+	return {"format":"robot_fighters_chassis_1","shape":shape,
+		"base":b.base,"armor":b.armor,"thickness":b.thickness}
+
+static func required_machine(doc:Dictionary,machines:Array) -> String:
+	for id in [doc.base,doc.armor,doc.shape.skins[0][0],doc.shape.skins[1][0]]:
+		if id>=0 and id<MATERIALS.size() and MATERIALS[id][1] not in machines:
+			return SHOPS[MATERIALS[id][1]][0]
+	return ""
+
+static func read_design(raw) -> Dictionary:
+	if not raw is Dictionary or raw.get("format")!="robot_fighters_chassis_1":
+		return {}
+	if not Structure.integer(raw.get("base"),0,4) or not Structure.integer(raw.get("armor"),0,5) or not Structure.integer(raw.get("thickness"),1,5):
+		return {}
+	var shape = Structure.decode(raw.get("shape"))
+	if shape.is_empty():
+		return {}
+	shape.slots = []
+	return {"format":raw.format,"shape":shape,"base":int(raw.base),"armor":int(raw.armor),"thickness":int(raw.thickness)}
+
+static func apply_design(b:Dictionary,doc:Dictionary):
+	fit(b,"frame",0)
+	b.merge(frame_draft(doc),true)
+
+static func position(b:Dictionary,m:Dictionary) -> Vector3:
+	if not b.has("custom"):
+		return mount_pos(b.frame,m)
+	var q = Structure.mount(m)
+	return Vector3(q.x*Structure.STEP,Structure.top(b.custom,q.y)+0.12,q.y*Structure.STEP)

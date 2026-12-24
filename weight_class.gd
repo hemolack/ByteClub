@@ -26,10 +26,46 @@ static func description(index:int) -> String:
 		return "Over 100 kg"
 	return "%s  /  %d kg max"%[NAMES[index],LIMITS[index]]
 
+# Original divisions are based on the complete, powered build. A chassis
+# over the limit is only available at its original mass in Open.
+static var original_classes:Array[int] = []
+
+static func original_class(id:int) -> int:
+	if original_classes.is_empty():
+		for i in Parts.RIVALS.size():
+			var d = of(Parts.rival(i))
+			original_classes.append(OPEN if d==OVER else d)
+	return original_classes[id]
+
+static func practice_ids(division:int,refits:=false) -> Array[int]:
+	var ids:Array[int] = []
+	for i in Parts.RIVALS.size():
+		if (original_class(i)!=division)==refits:
+			ids.append(i)
+	ids.sort_custom(func(a,b):return Parts.RIVALS[a][1]<Parts.RIVALS[b][1])
+	return ids
+
 # Extra weapons for each named rival. Use real mounts, power and supporting
 # equipment so the actual mass, damage, and movement obey the player's rules.
 const SECONDARY = [W.AXE,W.SAW,W.MID,W.GRAB,W.DISK,W.UNDER,W.DRUM,W.LIFT,W.SAW,W.PLATTER,W.HAMMER]
 const SUPPORT = [W.HAMMER,W.EGG,W.TWIN,W.FLAME,W.OVER,W.DISK,W.SAW,W.AXE,W.UNDER,W.MID,W.GRAB]
+
+# New practice builds gain complementary weapons as they move up a class.
+# Keep the original circuit opponents' upgrades stable across saved careers.
+static func upgrades(id:int,primary:int) -> Array:
+	if id<Parts.ORIGINAL_RIVALS:
+		return [SECONDARY[id],SUPPORT[id]]
+	if primary in Parts.GRAPPLES:
+		return [W.FLAME,W.AXE]
+	if primary in Parts.LAUNCHERS:
+		return [W.HAMMER_SAW,W.DRUM]
+	if primary in Parts.HORIZONTAL:
+		return [W.LIFT,W.HAMMER]
+	if primary in Parts.OVERHEAD:
+		return [W.UNDER,W.EGG]
+	if primary==W.FLAME:
+		return [W.CLAMP,W.LIFT]
+	return [W.AXE,W.MID]
 
 static func fit_rival(b:Dictionary,id:int,division:int) -> Dictionary:
 	if division==OPEN or division==of(b):
@@ -50,11 +86,15 @@ static func fit_rival(b:Dictionary,id:int,division:int) -> Dictionary:
 			b.armor = 1
 			b.base = 4
 			Parts.provision(b)
-		if of(b)>division and b.weapons.size()>1:
-			b.weapons.resize(1)
+		while of(b)>division and b.weapons.size()>1:
+			b.weapons.pop_back()
 			Parts.provision(b)
-		if of(b)>division and b.utilities:
-			b.utilities.clear()
+		while of(b)>division and b.utilities:
+			b.utilities.pop_back()
+			Parts.provision(b)
+		if of(b)>division and b.output>3:
+			# Lower the pump demand before changing the chassis.
+			b.output = 3
 			Parts.provision(b)
 		if of(b)>division:
 			Parts.fit(b,"frame",Parts.Frame.BOX)
@@ -64,7 +104,7 @@ static func fit_rival(b:Dictionary,id:int,division:int) -> Dictionary:
 		# need more equipment than a bulwark to reach the same bracket.
 		b.power = 2
 		Parts.provision(b)
-		for weapon in [SECONDARY[id],SUPPORT[id],W.SAW,W.DISK]:
+		for weapon in upgrades(id,b.weapons[0].id)+[W.SAW,W.DISK]:
 			if of(b)>=division:
 				break
 			Parts.add_weapon(b,weapon)

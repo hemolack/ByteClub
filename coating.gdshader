@@ -6,12 +6,26 @@ uniform vec4 enamel : source_color;
 uniform mat4 to_body;
 uniform float gloss = 0.0;
 uniform vec2 damage = vec2(0.0);
+uniform vec3 dents[4];
+uniform bool custom_deck = false;
 varying vec3 coord;
 varying vec3 facing;
 
 void vertex() {
 	coord = (to_body * vec4(VERTEX, 1.0)).xyz;
 	facing = mat3(to_body) * NORMAL;
+	if (custom_deck && coord.y > 0.31) {
+		vec2 gradient = vec2(0.);
+		float sink = 0.;
+		for (int i=0; i<4; i++) {
+			vec2 delta = coord.xz-dents[i].xy;
+			float weight = max(0.,1.-dot(delta,delta)*2.35);
+			sink += dents[i].z*weight*weight;
+			gradient += dents[i].z*weight*delta*9.4;
+		}
+		VERTEX.y -= min(sink,(coord.y-0.31)*0.64);
+		NORMAL = normalize(NORMAL - vec3(gradient.x,0.,gradient.y)*NORMAL.y);
+	}
 }
 
 float cut(vec2 p, vec2 a, vec2 b) {

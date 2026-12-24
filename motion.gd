@@ -48,6 +48,8 @@ static func local_point(b:Dictionary,r:Vector2) -> Vector2:
 
 # World distances are in arena units. Inertia here is kg * arena units squared.
 static func yaw_inertia(b:Dictionary) -> float:
+	if b.s.has("design"):
+		return b.mass*b.s.design.yaw
 	if b.s.body:
 		return 0.5*b.mass*b.s.radius*b.s.radius
 	return b.mass*(b.s.width*b.s.width+b.s.length*b.s.length)*0.67
@@ -56,6 +58,8 @@ static func point_speed(b:Dictionary,r:Vector2) -> Vector2:
 	return b.velocity+r.orthogonal()*b.yaw_rate
 
 static func impulse(b:Dictionary,r:Vector2,j:Vector2,up:float,y:float):
+	if b.s.has("design"):
+		r -= b.s.design.com.rotated(-b.angle)
 	b.velocity += j/b.mass
 	b.yaw_rate -= r.cross(j)/yaw_inertia(b)
 	var lever = local_point(b,r)

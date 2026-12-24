@@ -22,6 +22,73 @@
 
 ~~Implement weight classes for quickplay and career mode so that someone can't just pack on tons of weapons and automatically win.  There should be an "Open" weight class as well that allows anything-goes builds.~~  
 
+~~Fights are too short.  Examine how armor works.  It should not simply add more hitpoints.  It should have its own hit points and only allow damage to the robot itself after it has been destroyed, like ablative armor.  See what can be done to make the fights a little longer, but while still being exciting to watch.~~
+
 Add an ELO ranking system similar to chess for quickplay multiplayer
 
-Fights are too short.  Examine how armor works.  It should not simply add more hitpoints.  It should have its own hit points and only allow damage to the robot itself after it has been destroyed, like ablative armor.  See what can be done to make the fights a little longer, but while still being exciting to watch.
+Visual language for AI:
+```
+Events (start a stack)
+
+On match start
+On enemy spotted
+On hit taken (side)
+On flipped
+On part lost (part)
+On critical damage (last words)
+
+Movement
+
+Drive (direction, speed)
+Turn (degrees)
+Face (target)
+Charge (target)
+Circle (target, distance)
+Retreat (distance)
+Brake
+
+Weapons and defense
+
+Spin up / spin down
+Fire flipper / swing hammer
+Grab / release
+Present armor (side)
+Self-right
+Detonate battery
+
+Sensors (values that plug into other blocks)
+
+Enemy distance / angle / speed
+Enemy weapon state
+Nearest hazard
+My health (part)
+My heat / power
+Time remaining
+
+Logic
+
+If / else
+Repeat while
+Wait until
+Wait (seconds)
+And / or / not
+Random chance (%)
+Set / change variable
+
+Behavior
+
+Set priority (stack), so urgent actions interrupt others
+Interrupt current action
+Switch mode (aggressive, evasive, custom)
+Run custom block
+
+Advanced (unlockable)
+
+Predict enemy position
+Remember last attack
+Bait (maneuver)
+Lure into hazard
+Trigger arena trap
+
+A sample bot: On enemy spotted → Spin up → If enemy weapon is recharging → Charge, else → Circle.
+```

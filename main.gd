@@ -13,6 +13,10 @@ var skirmish_open := false
 var quick_open := false
 var career_open := false
 var match_class := -1
+var reward_mode := 0
+var reward_class := -1
+var recorded := false
+var prizes := PackedStringArray()
 const CareerUI = preload("res://career_ui.gd")
 var career_fight := false
 var career_prize := 0
@@ -23,10 +27,16 @@ var build:Dictionary:
 var stage
 var view:SubViewportContainer
 var sim
+const FightIntro = preload("res://fight_intro.gd")
+var intro:FightIntro
 var tab := 0
 const Art = preload("res://paint_art.gd")
 const Livery = preload("res://livery.gd")
 var paint_tab := 0
+var art_page := 0
+var art_mode := 0
+var art_class := 0
+var art_status := 0
 var decal_index := 0
 var gallery := false
 var color_popup := false
@@ -40,8 +50,24 @@ const PALETTES = [
 	["01a7a4","ff6124","123349"],["fcb121","1d2431","c03621"],["44308d","dfedf7","eb4c98"],
 	["a21f36","eeb549","451729"],["e0ebf2","1c3345","3b86d0"],["313946","a5fd3b","121920"]
 ]
+var chassis_page := 0
+var designer = preload("res://designer.gd").new()
+const MainMenu = preload("res://main_menu.gd")
+const MENU = 8
+const PRACTICE = 9
+const ROYALE = 10
+const Royale = preload("res://royale.gd")
+const RoyaleUI = preload("res://royale_ui.gd")
+var royale_hud = RoyaleUI.new()
+var diagnostic_pair := 0
+var menu:MainMenu
+var menu_selection := 0
 var section := 0
-var slot := ""
+var material_preview := -1
+var slot := "":
+	set(value):
+		slot = value
+		material_preview = -1
 var selected_arm := 0
 var preview_pending := false
 var enemy := 0
@@ -49,7 +75,11 @@ const Arena = preload("res://arena.gd")
 const ArenaMap = preload("res://arena_map.gd")
 var arena_id := Arena.PIT
 var family := 0
+const RIVALS_PER_PAGE = 5
 var rival_page := 0
+var rival_group := 0
+var rival_refits := false
+var rival_division := -1
 var dragging := false
 var paused := false:
 	set(value):
@@ -91,7 +121,7 @@ func _ready():
 	profile.load_data()
 	muted = profile.muted
 	setup_ui()
-	garage()
+	garage(MENU)
 	if net.invite_id:
 		online_menu()
 
@@ -113,7 +143,8 @@ func scene(arena:bool):
 	stage = Stage.new()
 	stage.setup(world,arena)
 
-func garage():
+func garage(destination:=0):
+	clear_intro()
 	career_fight = false
 	net.cancel()
 	online_side = -1
@@ -123,20 +154,48 @@ func garage():
 	sim = null
 	scene(false)
 	stage.set_build(build)
-	section = 0
-	slot = ""
-	redraw()
+	page(destination)
 
 func commit():
 	saved = profile.save()
 	redraw()
 
+func open_designer():
+	designer.open(self)
+
+func open_layout():
+	if build.has("custom") and not Parts.Structure.hardware(build).is_empty():
+		designer.open(self,true)
+
 func page(n:int):
+	dragging = false
+	if n==MENU:
+		if section in [0,1,2]:
+			menu_selection = 0
+		elif section==6:
+			menu_selection = 2
+		elif section==5 or (section==4 and friend_arena):
+			menu_selection = 3
+		else:
+			menu_selection = 1
+		view.position = MainMenu.ORIGIN
+		view.size = MainMenu.VIEW_SIZE
+		stage.angle = -0.17
+		stage.tilt = 0.39
+		stage.zoom = 1.06
+		stage.orbit()
+	elif section==MENU or (section==7 and n!=7):
+		view.position = Vector2(0,82)
+		view.size = Vector2(964,710)
+		if section==7:
+			stage.set_build(build)
+		reset_view()
+		tab = 0
 	if n==4 and section!=4:
 		friend_arena = section==5
 	section = n
 	if n==3:
-		rival_page = int(enemy/5.0)
+		reset_rival_picker()
 	slot = ""
 	redraw()
 
@@ -152,7 +211,10 @@ func change_tab(n:int):
 func choose(key:String):
 	slot = key
 	family = 0
-	if slot in ["weapon","tool"]:
+	if slot=="frame" and build.has("custom"):
+		family = Parts.GROUPS.frame.size()
+		chassis_page = 0
+	elif slot in ["weapon","tool"]:
 		selected_arm = clampi(selected_arm,0,maxi(0,current_mounts().size()-1))
 	elif slot in Parts.GROUPS:
 		for n in Parts.GROUPS[slot].size():
@@ -161,6 +223,7 @@ func choose(key:String):
 	redraw()
 
 func select_family(index:int):
+	chassis_page = 0
 	family = index
 	redraw()
 
@@ -193,20 +256,89 @@ func redraw():
 	decal_board = null
 	wipe()
 	field = null
+	if section==7:
+		designer.draw()
+		return
+	if section==MENU:
+		menu = MainMenu.new()
+		menu.setup(self)
+		return
+	menu = null
+	var online = section==5 or (section==4 and friend_arena)
+	var in_workshop = section in [0,1,2]
 	panel(0,0,1440,82,INK)
 	panel(0,81,1440,1,LINE)
-	icon("logo",39,15,51,GOLD)
-	label("ROBOT",97,9,133,62,28,WHITE,title_font)
-	label("FIGHTERS",214,9,180,62,28,GOLD,title_font)
-	for n in 3:
-		var active = section==n
-		var x = [391,502,644][n]
-		var w = [110,141,134][n]
-		button(["Builder","Workshop","Blueprints"][n],x,13,w,56,page.bind(n),INK,WHITE if active else GRAY,19)
-		if active:
-			panel(x+12,78,w-24,4,GOLD,2)
-	button("Career",784,13,111,56,page.bind(6),CARD,GOLD,19,GOLD if section==6 else LINE)
-	button("Invite" if net.invite_id else "Online",905,13,108,56,online_menu,CARD,GOLD if net.invite_id else BLUE,19,GOLD if section==5 else LINE)
+	button("Main menu",28,18,145,46,page.bind(MENU),CARD,WHITE,17,LINE)
+	icon("logo",214,18,45,GOLD)
+	var mode = "Workshop" if in_workshop else ("Career" if section==6 else ("Online" if online else "Practice"))
+	label(mode.to_upper(),270,9,255,62,29,WHITE,title_font)
+	if in_workshop:
+		for n in 3:
+			var x = 536+n*148
+			button(["Builder","Machines","Blueprints"][n],x,13,144,56,page.bind(n),INK,GOLD if section==n else GRAY,19)
+			if section==n:
+				panel(x+12,78,120,4,GOLD,2)
+	elif section in [PRACTICE,ROYALE]:
+		for format_id in [PRACTICE,ROYALE]:
+			var active = section==format_id
+			var x = 528 if format_id==PRACTICE else 671
+			var w = 133 if format_id==PRACTICE else 222
+			button("Duel" if format_id==PRACTICE else "Battle Royale",x,13,w,56,page.bind(format_id),INK,GOLD if active else GRAY,19)
+			if active:
+				panel(x+8,78,w-16,4,GOLD,2)
+		if net.invite_id:
+			button("Invite",906,16,98,48,online_menu,CARD,BLUE,16,LINE)
+	elif net.invite_id and not online:
+		button("Steam invite",765,16,177,48,online_menu,CARD,BLUE,18,LINE)
+	account_bar()
+	if section==6:
+		CareerUI.new().draw(self)
+		return
+	shade(0,82,964,201,"080e16ff","080e1600")
+	shade(0,551,964,241,"080e1600","080e16ff")
+	label("ASSEMBLY BAY   /   01" if in_workshop else "YOUR ROBOT",40,109,380,25,16,GOLD,mono)
+	var name_label = label(build.name.to_upper(),36,128,770,77,54,WHITE,title_font)
+	var width = minf(706,title_font.get_string_size(name_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,54).x)
+	if in_workshop:
+		icon_button("edit",60+width,150,38,38,rename_bot,"Rename robot",WHITE,"16212dce")
+	icon_button("rotate",40,616,40,40,reset_view,"Reset view",WHITE,"131d29da")
+	panel(85,616,209,40,"121b26cd",5)
+	label("Drag to orbit  /  Scroll zoom",91,616,197,40,15,"dce5ef",regular,1)
+	if in_workshop:
+		panel(304,616,213,40,"111d29f2",5)
+		label(Weight.description(Weight.of(build)),304,616,213,40,17,BLUE,heavy,1)
+	else:
+		weight_selector(build,quick_open if online else skirmish_open,304,616)
+	show_stats()
+	panel(964,82,476,710,BG)
+	panel(964,82,1,710,LINE)
+	match section:
+		0: builder()
+		1: machines()
+		2: plans()
+		3: rivals()
+		4: arenas()
+		5: online_panel()
+		PRACTICE: practice_panel()
+		ROYALE: RoyaleUI.setup_panel(self)
+	if section==0 and slot in ["base","armor"]:
+		material_actions()
+	elif in_workshop:
+		workshop_footer()
+	elif not online:
+		practice_footer()
+	else:
+		panel(0,792,1440,108,INK)
+		if not net.state:
+			button("Back to online" if section==4 else "Workshop",990,815,424,59,page.bind(5 if section==4 else 0),CARD,WHITE,19,LINE)
+			label("CURRENT ROBOT",40,807,300,30,15,GRAY,mono)
+			label(build.name,40,834,400,42,26,WHITE,heavy)
+			label("FRIEND ARENA",526,807,229,30,15,GRAY,mono)
+			button(Arena.NAMES[arena_id],526,837,204,39,page.bind(4),CARD,BLUE,17,LINE)
+	if not saved:
+		label("Save failed · check user folder permissions",420,94,510,32,16,RED,heavy,2)
+
+func account_bar():
 	var record = label("%d W   /   %d L"%[profile.wins,profile.losses],1021,18,154,46,17,GRAY,mono,2)
 	record.tooltip_text = platform
 	record.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -214,41 +346,6 @@ func redraw():
 	icon("cash",1223,28,26,GOLD)
 	label("$%d"%profile.cash,1261,16,104,48,23,WHITE,heavy)
 	icon_button("mute" if muted else "sound",1364,19,44,44,toggle_sound,"Toggle sound",GRAY,BG)
-	if section==6:
-		CareerUI.new().draw(self)
-		return
-	shade(0,82,964,201,"080e16ff","080e1600")
-	shade(0,551,964,241,"080e1600","080e16ff")
-	label("ASSEMBLY BAY   /   01",40,109,380,25,16,GOLD,mono)
-	var name_label = label(build.name.to_upper(),36,128,770,77,54,WHITE,title_font)
-	var width = minf(706,title_font.get_string_size(name_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,54).x)
-	icon_button("edit",60+width,150,38,38,rename_bot,"Rename robot",WHITE,"16212dce")
-	icon_button("rotate",40,616,40,40,reset_view,"Reset view",WHITE,"131d29da")
-	panel(85,616,209,40,"121b26cd",5)
-	label("Drag to orbit  /  Scroll zoom",91,616,197,40,15,"dce5ef",regular,1)
-	weight_selector(build,quick_open if section==5 else skirmish_open,304,616)
-	show_stats()
-	panel(964,82,476,710,BG)
-	panel(964,82,1,710,LINE)
-	match section:
-		0: builder()
-		1: workshop()
-		2: plans()
-		3: rivals()
-		4: arenas()
-		5: online_panel()
-	if section!=5:
-		footer()
-	else:
-		panel(0,792,1440,108,INK)
-		if not net.state:
-			button("Return to builder",990,815,424,59,page.bind(0),CARD,WHITE,19,LINE)
-			label("CURRENT ROBOT",40,807,300,30,15,GRAY,mono)
-			label(build.name,40,834,400,42,26,WHITE,heavy)
-			label("FRIEND ARENA",526,807,229,30,15,GRAY,mono)
-			button(Arena.NAMES[arena_id],526,837,204,39,page.bind(4),CARD,BLUE,17,LINE)
-	if not saved:
-		label("Save failed · check user folder permissions",420,94,510,32,16,RED,heavy,2)
 
 func toggle_sound():
 	muted = not muted
@@ -299,12 +396,19 @@ func set_open(value:bool):
 		if not profile.career.grid.is_empty():
 			return
 		career_open = value
-	elif section==5:
+	elif section==5 or (section==4 and friend_arena):
 		quick_open = value
 		online_note = ""
 	else:
 		skirmish_open = value
+		if section==3:
+			reset_rival_picker()
 	redraw()
+
+func armor_text(s:Dictionary) -> String:
+	if s.has("design") and s.plate_hp:
+		return "%d + %d"%[s.design.skins[1].hp,s.design.skins[0].hp]
+	return "2 x %d"%s.plate_hp if s.plate_hp else "None"
 
 func show_stats():
 	var s = Parts.stats(build)
@@ -318,10 +422,12 @@ func show_stats():
 	icon("power",620,626,20,col)
 	label(status,650,616,240,40,16,col,mono)
 	icon("right",898,626,20,GRAY)
+	if section==0 and slot in ["base","armor"]:
+		return # The material comparison replaces the normal stat strip.
 	var stats = [
 		["mass","Mass","%.2f kg"%s.mass,s.mass/float(Weight.LIMITS.back())],
 		["frame","Hull","%d HP"%s.hp,s.hp/150.0],
-		["armor","Armor","2 x %d"%s.plate_hp if s.plate_hp else "None",s.plate_hp/361.0],
+		["armor","Armor",armor_text(s),s.plate_hp/361.0],
 		["speed","Speed","%.1f m/s"%(s.speed*Parts.METERS),s.speed/9.0],
 		["weapon","Damage","%.1f /s"%s.dps,s.dps/32.0],
 		["power","Runtime","%.1f s"%s.runtime,s.runtime/60.0]]
@@ -364,8 +470,15 @@ func builder():
 					text = "%s   x%d"%[Parts.options.power[build.power][0],build.sources]
 				else:
 					text = Parts.options[key][build[key]][0]
-				label(text,1060,y+28,308,35,20,WHITE,heavy)
-				icon("right",1372,y+26,20,GRAY)
+				if key=="frame":
+					label(Parts.frame_name(build),1060,y+28,208,35,20,WHITE,heavy)
+					if build.has("custom") and not Parts.Structure.hardware(build).is_empty():
+						button("Layout",1278,y+13,119,46,open_layout,BG,BLUE,17,LINE).tooltip_text = "Position components on this robot"
+					else:
+						button("Design…",1278,y+13,119,46,open_designer,BG,GOLD,17,LINE)
+				else:
+					label(text,1060,y+28,308,35,20,WHITE,heavy)
+					icon("right",1372,y+26,20,GRAY)
 				i += 1
 		1: tuning()
 		2: paint()
@@ -375,16 +488,26 @@ func choices():
 	var back = key if slot!=key else ""
 	icon_button("left",990,187,42,40,choose.bind(back),"Back to parts")
 	label("Add weapon" if key=="weapon" else ("Source type" if key=="power" else Parts.SLOTS[key]),1045,185,365,44,24,WHITE,heavy)
+	if key=="frame":
+		button("Chassis Studio",1264,187,150,40,open_designer,CARD,GOLD,16,LINE)
 	var entries = Parts.options[key]
 	var current = Parts.stats(build)
+	if key in ["base","armor"]:
+		material_choices(entries,current)
+		return
 	var ids = range(1 if key=="tool" else 0,entries.size())
 	var start = 236
 	if key in Parts.GROUPS:
 		var groups = Parts.GROUPS[key]
-		var cols = 2 if slot=="frame" else 3
+		if key=="frame":
+			groups = groups+[["My chassis",[]]]
+		var cols = 3
 		var width = 432.0/cols
 		for n in groups.size():
 			button(groups[n][0],990+n%cols*width,235+int(float(n)/cols)*40,width-8,34,select_family.bind(n),GOLD if n==family else CARD,INK if n==family else WHITE,15)
+		if key=="frame" and family==Parts.GROUPS.frame.size():
+			saved_chassis()
+			return
 		ids = groups[family][1]
 		start = 279 if slot=="frame" else 320
 	var spacing = mini(104,int((780-start)/float(ids.size())))
@@ -392,7 +515,7 @@ func choices():
 		var i = ids[row]
 		var entry = entries[i]
 		var locked = entry[1] not in profile.machines
-		var active = key not in ["weapon","tool"] and i==build[key]
+		var active = key not in ["weapon","tool"] and i==build[key] and not (key=="frame" and build.has("custom"))
 		var y = start+row*spacing
 		var alt = build.duplicate(true)
 		if key=="weapon":
@@ -406,9 +529,7 @@ func choices():
 		label(entry[0],1006,y+4,358,32,19,GOLD if active else WHITE,heavy)
 		label(entry[2],1006,y+33,398,26,15,GRAY)
 		var change = "%+.1f kg   %+d HP   %+.1f DPS   %+.1f s"%[s.mass-current.mass,s.hp-current.hp,s.dps-current.dps,s.runtime-current.runtime]
-		if key=="armor":
-			change = "%+.2f kg   /   %d HP per plate"%[s.mass-current.mass,s.plate_hp] if s.plate_hp else "Exposes hull and components"
-		elif key=="weapon":
+		if key=="weapon":
 			change = "%d kg   /   %s"%[entry[3],Parts.requirements(i,build.output)]
 			if Parts.integrated(i):
 				change = "Fits matching frame   /   "+Parts.requirements(i,build.output)
@@ -418,8 +539,159 @@ func choices():
 			change = "%d kg   /   %d W   /   %d HP"%[entry[3],Parts.OUTPUT[i],Match.Components.SOURCE_HP[i]]
 		elif build.frame in Parts.BODY and alt.frame not in Parts.BODY and not active:
 			change = "Removes integrated spinner"
-		label(("Unlock in Workshop · "+Parts.SHOPS[entry[1]][0]) if locked else ("Equipped" if active and key!="armor" else change),1006,y+59,398,28,15,GOLD if locked else MINT,mono)
-		icon("lock" if locked else ("check" if active else "right"),1375,y+11,18,GOLD if active else GRAY)
+		label(("Unlock in Machines · "+Parts.SHOPS[entry[1]][0]) if locked else change,1006,y+59,398,28,15,GOLD if locked else MINT,mono)
+		if active:
+			label("Equipped",1290,y+4,108,32,16,GOLD,heavy,2)
+		else:
+			icon("lock" if locked else "right",1375,y+11,18,GRAY)
+
+func preview_material(index:int):
+	material_preview = -1 if index==build[slot] else index
+	redraw()
+
+func material_choices(entries:Array,current:Dictionary):
+	var preview = {}
+	var spacing = 90 if slot=="armor" else 104
+	for i in entries.size():
+		var entry = entries[i]
+		var active = i==build[slot]
+		var selected = i==material_preview
+		var locked = entry[1] not in profile.machines
+		var y = 236+i*spacing
+		var stats = current
+		if not active:
+			var candidate = build.duplicate(true)
+			Parts.fit(candidate,slot,i)
+			stats = Parts.stats(candidate)
+		if selected:
+			preview = stats
+		var edge = GOLD if active else (BLUE if selected else LINE)
+		button("",990,y,424,spacing-5,preview_material.bind(i),"163040" if selected else CARD,WHITE,18,edge)
+		label(entry[0],1006,y+3,206,30,19,GOLD if active else WHITE,heavy)
+		if active or selected:
+			label("Equipped" if active else "Preview",1276,y+3,122,30,16,edge,heavy,2)
+		elif locked:
+			label(Parts.SHOPS[entry[1]][0],1208,y+3,164,30,15,GRAY,regular,2)
+		if locked:
+			icon("lock",1248 if selected else 1380,y+9,17,GRAY)
+		label(entry[2],1006,y+30,396,25,15,GRAY)
+		var hp = "%d hull HP"%stats.hp
+		if slot=="armor":
+			hp = armor_text(stats)+" HP" if stats.plate_hp else "No armor"
+		var division = Weight.NAMES[Weight.for_mass(stats.mass)]
+		label("%.2f kg   /   %s   /   %s"%[stats.mass,hp,division],1006,y+spacing-35,396,26,15,BLUE if selected else MINT,mono)
+	material_comparison(current,preview)
+
+func material_comparison(current:Dictionary,preview:Dictionary):
+	panel(0,675,964,225,INK)
+	panel(0,675,964,1,LINE)
+	label("ROBOT STATS",40,687,171,33,16,GRAY,mono)
+	label(Parts.options[slot][build[slot]][0],40,728,171,38,18,GOLD,heavy)
+	var comparing = not preview.is_empty()
+	if comparing:
+		panel(28,774,908,44,"122634",5)
+		label(Parts.options[slot][material_preview][0],40,776,171,40,18,BLUE,heavy)
+		label("Change",40,833,171,38,18,WHITE,heavy)
+	else:
+		label("Select a material to compare it with the equipped one.",40,792,885,48,19,GRAY)
+	# plate_hp is the mean for custom chassis with different left and right plates.
+	var armor = slot=="armor"
+	var columns = [
+		["Mass","mass","%.2f kg",1,-1],
+		["Armor HP" if armor else "Hull HP","plate_hp" if armor else "hp","%d",2 if armor else 1,1],
+		["Speed","speed","%.2f m/s",Parts.METERS,1],
+		["Draw","draw","%d W",1,-1],
+		["Runtime","runtime","%.2f s",1,1]]
+	for i in columns.size():
+		var col = columns[i]
+		var x = 202+i*122
+		label(col[0],x,687,116,33,16,GRAY,heavy,2)
+		# Round first so each difference agrees with the two displayed totals.
+		var before = snappedf(current[col[1]]*col[3],0.01)
+		label(col[2]%before,x,728,116,38,17,WHITE,mono,2)
+		if comparing:
+			var after = snappedf(preview[col[1]]*col[3],0.01)
+			label(col[2]%after,x,776,116,40,17,BLUE,mono,2)
+			var delta = after-before
+			var change = col[2].replace("%","%+")%delta if delta else "—"
+			var tint = MINT if delta*col[4]>0 else RED
+			label(change,x,833,116,38,17,tint if delta else GRAY,mono,2)
+	var division = Weight.for_mass(current.mass)
+	label("Class",812,687,116,33,16,GRAY,heavy,2)
+	label(Weight.NAMES[division],812,728,116,38,17,WHITE,mono,2)
+	if comparing:
+		var projected = Weight.for_mass(preview.mass)
+		label(Weight.NAMES[projected],812,776,116,40,17,BLUE,mono,2)
+		var direction = "Up" if projected>division else "Down"
+		var color = RED if projected==Weight.OVER else BLUE
+		label(direction if projected!=division else "—",812,833,116,38,17,color if projected!=division else GRAY,mono,2)
+
+func material_actions():
+	panel(964,792,476,108,INK)
+	panel(964,792,476,1,LINE)
+	button("Cancel",990,818,155,55,choose.bind(""),CARD,WHITE,18,LINE)
+	if material_preview<0:
+		var apply = button("Apply",1157,818,257,55,Callable(),CARD,GRAY,19)
+		apply.disabled = true
+		apply.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		apply.add_theme_stylebox_override("disabled",style(CARD,6,LINE))
+		apply.add_theme_color_override("font_disabled_color",Color(GRAY))
+		return
+	var machine = Parts.options[slot][material_preview][1]
+	if machine not in profile.machines:
+		button("Machines",1157,806,257,47,page.bind(1),CARD,GOLD,18,LINE)
+		label("Requires "+Parts.SHOPS[machine][0],1157,856,257,30,15,GOLD,regular,1)
+	else:
+		button("Apply",1157,818,257,55,equip.bind(slot,material_preview),GOLD,INK,19)
+
+func saved_chassis():
+	var designs = profile.designs
+	if designs.is_empty():
+		label("No saved chassis yet",990,397,424,46,23,WHITE,heavy,1)
+		label("Create a frame in Chassis Studio to use it here.",990,450,424,40,17,GRAY,regular,1)
+		button("Open Chassis Studio",1036,512,332,51,open_designer,CARD,GOLD,18,LINE)
+		return
+	var pages = ceili(designs.size()/5.0)
+	chassis_page = clampi(chassis_page,0,pages-1)
+	var fitted = Parts.design_of(build) if build.has("custom") else {}
+	for i in range(chassis_page*5,mini(designs.size(),chassis_page*5+5)):
+		var doc = designs[i]
+		var active = fitted==doc
+		var machine = Parts.required_machine(doc,profile.machines)
+		var y = 282+i%5*86
+		var stats = Parts.Structure.analyze(Parts.frame_draft(doc),Parts.options)
+		panel(990,y,424,79,CARD,6,GOLD if active else LINE)
+		label(doc.shape.name,1004,y+6,275,31,19,WHITE,heavy).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var details = "%s  /  %.2f kg  /  %d HP"%[Parts.MATERIALS[doc.base][0],stats.mass,stats.hp]
+		if machine:
+			details = "Requires "+machine
+		elif build.frame in Parts.BODY:
+			details = "Removes integrated spinner"
+		label(details,1004,y+39,292,30,15,GOLD if machine or build.frame in Parts.BODY else GRAY)
+		if active:
+			label("Fitted",1291,y+16,108,46,17,MINT,heavy,1)
+		elif machine:
+			button("Machines",1287,y+16,112,46,page.bind(1),BG,GOLD,16,LINE)
+		else:
+			button("Use frame",1287,y+16,112,46,equip_chassis.bind(i),BG,BLUE,16,LINE)
+	if pages>1:
+		icon_button("left",990,719,54,44,turn_chassis.bind(-1),"Previous chassis")
+		label("%d / %d"%[chassis_page+1,pages],1044,719,316,44,17,GRAY,mono,1)
+		icon_button("right",1360,719,54,44,turn_chassis.bind(1),"Next chassis")
+
+func turn_chassis(delta:int):
+	chassis_page = posmod(chassis_page+delta,ceili(profile.designs.size()/5.0))
+	redraw()
+
+func equip_chassis(index:int):
+	var doc = profile.designs[index]
+	if Parts.required_machine(doc,profile.machines):
+		return
+	Parts.apply_design(build,doc)
+	slot = ""
+	stage.set_build(build)
+	sfx.menu("fit")
+	commit()
 
 func tuning():
 	var n = 0
@@ -457,6 +729,11 @@ func paint():
 				edit_decal()
 
 func paint_page(i:int):
+	if i!=paint_tab:
+		art_page = 0
+		art_status = 0
+		art_mode = 0
+		art_class = 0
 	paint_tab = i
 	gallery = false
 	redraw()
@@ -539,7 +816,7 @@ func color_panel():
 
 func choose_art(decal:bool,id:int):
 	var catalog = Livery.DECALS if decal else Livery.PATTERNS
-	if id<0 or id>=catalog.size() or profile.wins<catalog[id][1]:
+	if id<0 or id>=catalog.size() or not Livery.unlocked(catalog[id],profile.wins,profile.progress):
 		return
 	sfx.menu("click" if decal else "spray")
 	if decal:
@@ -562,37 +839,97 @@ func art_control(mode:String,id:int,x:int,y:int,w:int,h:int) -> Control:
 	put(art,x,y,w,h)
 	return art
 
+func gallery_filter(options:Array,key:String,x:int,y:int,width:int):
+	var menu = OptionButton.new()
+	menu.name = key
+	menu.fit_to_longest_item = false
+	menu.add_theme_font_override("font",heavy)
+	menu.add_theme_font_size_override("font_size",15)
+	menu.add_theme_color_override("font_color",Color(BLUE if get(key) else WHITE))
+	for state in ["normal","hover","pressed"]:
+		var box = style(CARD if state=="normal" else HOVER,5,LINE)
+		box.content_margin_left = 8
+		box.content_margin_right = 6
+		menu.add_theme_stylebox_override(state,box)
+	for option in options:
+		menu.add_item(option)
+	menu.select(get(key))
+	menu.item_selected.connect(func(index):
+		set(key,index)
+		gallery_page(0)
+	)
+	put(menu,x,y,width,36)
+	menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	menu.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+func gallery_page(index:int):
+	art_page = index
+	redraw()
+
 func paint_gallery(decal:bool):
 	var items = Livery.DECALS if decal else Livery.PATTERNS
-	label("ADD A DECAL" if decal else "BODY PATTERN",990,240,250,32,16,GRAY,mono)
-	label("%d career win%s"%[profile.wins,"" if profile.wins==1 else "s"],1210,240,204,32,16,MINT,mono,2)
+	var results = []
+	var owned = 0
 	for i in items.size():
-		var x = 990+(i%2)*216
-		var y = 282+floori(i/2.0)*79
+		var item = items[i]
+		var unlocked = Livery.unlocked(item,profile.wins,profile.progress)
+		owned += int(unlocked)
+		if art_mode and item[2]!=art_mode-2:
+			continue
+		if art_class and item[3]!=art_class-1:
+			continue
+		if (art_status==1 and not unlocked) or (art_status==2 and unlocked):
+			continue
+		results.append(i)
+	gallery_filter(["All modes","Solo wins"]+Livery.MODES,"art_mode",990,236,139)
+	gallery_filter(["All classes"]+Livery.CLASSES,"art_class",1135,236,126)
+	var pages = maxi(1,ceili(results.size()/8.0))
+	art_page = clampi(art_page,0,pages-1)
+	if pages>1:
+		icon_button("left",1268,236,38,36,gallery_page.bind(posmod(art_page-1,pages)),"Previous page")
+		icon_button("right",1376,236,38,36,gallery_page.bind((art_page+1)%pages),"Next page")
+	label("%d / %d"%[art_page+1,pages] if results else "—",1304,236,74,36,15,WHITE,mono,1)
+	if results.is_empty():
+		label("No matches. Try a different filter.",990,395,424,57,18,GRAY,heavy,1)
+	for slot_index in mini(8,results.size()-8*art_page):
+		var i = results[art_page*8+slot_index]
+		var item = items[i]
+		var x = 990+(slot_index%2)*216
+		var y = 282+floori(slot_index/2.0)*79
 		var active = not decal and i==build.look.pattern
-		var wins = items[i][1]
-		var locked = wins>profile.wins
+		var locked = not Livery.unlocked(item,profile.wins,profile.progress)
 		var tile = button("",x,y,208,71,choose_art.bind(decal,i),CARD,WHITE,16,GOLD if active else LINE)
 		tile.disabled = locked
 		tile.add_theme_stylebox_override("disabled",style("151e29",5,LINE))
 		tile.mouse_default_cursor_shape = Control.CURSOR_ARROW if locked else Control.CURSOR_POINTING_HAND
 		panel(x+8,y+8,56,55,INK,3)
 		var art = art_control("decal" if decal else "pattern",i,x+9,y+9,54,53)
-		art.modulate.a = 0.70 if locked else 1.0
-		label(items[i][0],x+74,y+7,129,29,17,WHITE if not locked else GRAY,heavy)
+		art.modulate.a = 0.78 if locked else 1.0
+		var group = Livery.group_name(item)
+		label(item[0],x+72,y+2,134,25,16,WHITE,heavy)
+		label(group,x+72,y+25,134,20,13,GRAY)
+		var caption = "Applied" if active else ("Add" if decal else "Apply")
 		if locked:
-			icon("lock",x+74,y+41,15,GRAY)
-		var caption = ("%d win"%wins if wins==1 else "%d wins"%wins) if locked else ("Applied" if active else ("Add" if decal else "Apply"))
-		label(caption,x+74+(21 if locked else 0),y+34,109,28,15,GRAY if locked else (GOLD if active else MINT),mono)
+			icon("lock",x+72,y+49,14,GRAY)
+			caption = Livery.condition(item,profile.wins,profile.progress)
+			tile.tooltip_text = group+"   /   "+caption
+			if item[4]==Livery.Goal.MASTERY:
+				var missing = PackedStringArray()
+				for division in Livery.CLASSES.size():
+					if not profile.progress.get(Livery.key(item[2],division,Livery.Goal.WINS),0):
+						missing.append(Livery.CLASSES[division])
+				tile.tooltip_text = "Win in these remaining classes\n"+", ".join(missing)
+		label(caption,x+72+(18 if locked else 0),y+44,115,23,14,GRAY if locked else (GOLD if active else MINT),heavy)
+	var footer = 618 if decal else 727
+	label("%d / %d unlocked"%[owned,items.size()],992,footer,251,36,16,MINT,mono)
+	gallery_filter(["Show all","Unlocked","Locked"],"art_status",1264,footer,150)
 	if decal:
-		label("All decals unlocked." if profile.wins>=items.back()[1] else "Win matches to unlock more decals.",992,618,424,34,17,GRAY)
 		decal_undo_button(990,694,120,50)
 		if build.look.decals:
 			button("Back to layers",1120,694,294,50,paint_page.bind(2),CARD,WHITE,17,LINE)
 	else:
 		paint_slider("Scale",build.look,"scale",40,200,613,"%")
 		paint_slider("Rotation",build.look,"angle",0,359,669,"°")
-		label("Edit pattern ink under Colors.",992,732,424,31,16,GRAY)
 
 func paint_slider(title:String,data:Dictionary,key:String,low:int,high:int,y:int,suffix:String):
 	label(title,992,y,104,39,17,WHITE,heavy)
@@ -720,13 +1057,27 @@ func edit_decal():
 	button("Duplicate",990,717,208,47,layer_action.bind("copy"),CARD,WHITE,17,LINE)
 	button("Remove",1206,717,208,47,layer_action.bind("remove"),CARD,RED,17,LINE)
 
+func go_back():
+	if field:
+		redraw()
+	elif section==0 and slot:
+		choose("")
+	elif section in [1,2]:
+		page(0)
+	elif section==3 or section==4:
+		page(5 if section==4 and friend_arena else PRACTICE)
+	elif section==5 and friend_page>=0:
+		online_menu()
+	elif section!=MENU:
+		page(MENU)
+
 func heading(t:String):
-	icon_button("left",990,106,42,41,page.bind(0),"Back to builder")
+	icon_button("left",990,106,42,41,go_back,"Back")
 	label(t,1048,103,364,48,26,WHITE,heavy)
 	panel(990,169,424,1,LINE)
 
-func workshop():
-	heading("Workshop")
+func machines():
+	heading("Machines")
 	label("Buy a machine to unlock its parts permanently.",990,183,430,33,17,GRAY)
 	for i in range(1,Parts.SHOPS.size()):
 		var y = 232+(i-1)*128
@@ -757,7 +1108,7 @@ func plans():
 	if build not in profile.blueprints and profile.blueprints.size()>=6:
 		label("Free a slot to start",1211,186,203,49,16,GOLD,heavy,1)
 	else:
-		button("New chassis",1211,186,203,49,new_chassis,CARD,WHITE,17,LINE).tooltip_text = "Save this build and start with a bare frame."
+		button("New robot",1211,186,203,49,new_chassis,CARD,WHITE,17,LINE).tooltip_text = "Save this build and start with a bare frame."
 	for i in 6:
 		var y = 252+i*83
 		if i>=profile.blueprints.size():
@@ -769,9 +1120,11 @@ func plans():
 		label(b.name,1008,y+5,182,33,20,WHITE,heavy).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var stats = Parts.stats(b)
 		label("%s  /  %d HP"%[Parts.weapon_name(b),stats.hp],1008,y+36,307,27,15,GRAY).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		label("Armor  2 x %d"%stats.plate_hp if stats.plate_hp else "No armor",1181,y+5,157,33,15,GRAY,mono,2)
+		label("Armor  "+armor_text(stats) if stats.plate_hp else "No armor",1181,y+5,157,33,15,GRAY,mono,2)
 		icon("right",1317,y+26,19)
 		icon_button("close",1364,y,50,73,confirm_delete.bind(i),"Remove blueprint",RED)
+
+	button("Chassis Studio",990,746,424,39,open_designer,CARD,BLUE,17,LINE).tooltip_text = "Design and save a reusable frame"
 
 func new_chassis():
 	if build not in profile.blueprints:
@@ -783,7 +1136,8 @@ func new_chassis():
 	section = 0
 	tab = 0
 	slot = "frame"
-	family = 0
+	chassis_page = 0
+	family = 0 if profile.designs.is_empty() else Parts.GROUPS.frame.size()
 	commit()
 
 func store_plan():
@@ -811,33 +1165,86 @@ func delete_plan(i:int):
 	profile.blueprints.remove_at(i)
 	commit()
 
+func reset_rival_picker():
+	var division = Weight.of(build,skirmish_open)
+	rival_group = Weight.original_class(enemy) if skirmish_open else division
+	rival_refits = not skirmish_open and division==rival_division and Weight.original_class(enemy)!=division
+	var ids = Weight.practice_ids(rival_group,rival_refits)
+	rival_page = floori(maxi(0,ids.find(enemy))/float(RIVALS_PER_PAGE))
+
+func filter_rivals(group:int,refits:=false):
+	rival_group = group
+	rival_refits = refits
+	rival_page = 0
+	redraw()
+
+func rival_class(mass:float) -> String:
+	var division = Weight.for_mass(mass)
+	return Weight.NAMES[Weight.OPEN if division==Weight.OVER else division]
+
+func rival_tools(b:Dictionary) -> String:
+	var names = ["","Flipper","Net","Cage","EMP","Torch"]
+	var tools = b.utilities.map(func(m):return names[m.id])
+	return " + ".join(tools) if tools else "No utility"
+
+func rival_loadout(b:Dictionary) -> String:
+	var weapons = b.weapons.map(func(m):return Parts.options.weapon[m.id][0])
+	var tools = b.utilities.map(func(m):return Parts.options.tool[m.id][0])
+	var equipment = "Weapons   /   "+" + ".join(weapons)
+	if tools:
+		equipment += "\nUtilities   /   "+" + ".join(tools)
+	return equipment+"\nDrive   /   "+Parts.options.drive[b.drive][0]+"\nTactics   /   "+Parts.options.aim[b.aim][0]
+
 func rivals():
-	heading("Skirmish rivals")
-	var pages = ceili(Parts.RIVALS.size()/5.0)
-	icon_button("left",1256,107,38,40,turn_rivals.bind(-1,pages),"Previous rivals")
-	label("%d / %d"%[rival_page+1,pages],1295,107,79,40,17,GOLD,mono,1)
-	icon_button("right",1376,107,38,40,turn_rivals.bind(1,pages),"Next rivals")
-	for i in range(rival_page*5,mini(rival_page*5+5,Parts.RIVALS.size())):
-		var y = 192+i%5*115
+	heading("Choose rival")
+	if rival_group==Weight.OVER:
+		label("Over 100 kg. Choose Open to see rivals.",990,208,423,55,17,RED)
+		return
+	if skirmish_open:
+		for d in 5:
+			var selected = d==rival_group
+			var caption = Weight.NAMES[d] if d!=Weight.OPEN else ">100 kg"
+			button(caption,990+d*86,182,80,40,filter_rivals.bind(d),GOLD if selected else CARD,INK if selected else WHITE,15)
+	else:
+		for n in 2:
+			var refit = n==1
+			var selected = rival_refits==refit
+			var count = Weight.practice_ids(rival_group,refit).size()
+			var title = "Refits" if refit else Weight.NAMES[rival_group]+" originals"
+			var btn = button("%s  (%d)"%[title,count],990+n*216,182,208,40,filter_rivals.bind(rival_group,refit),GOLD if selected else CARD,INK if selected else WHITE,16)
+			btn.tooltip_text = "Other rivals rebuilt for your weight class" if refit else "Rivals built for your weight class"
+	var ids = Weight.practice_ids(rival_group,rival_refits)
+	var pages = maxi(1,ceili(ids.size()/float(RIVALS_PER_PAGE)))
+	if pages>1:
+		icon_button("left",1256,107,38,40,turn_rivals.bind(-1,pages),"Previous rivals")
+		label("%d / %d"%[rival_page+1,pages],1295,107,79,40,17,GOLD,mono,1)
+		icon_button("right",1376,107,38,40,turn_rivals.bind(1,pages),"Next rivals")
+	var start = rival_page*RIVALS_PER_PAGE
+	for row in mini(ids.size()-start,RIVALS_PER_PAGE):
+		var i = ids[start+row]
+		var y = 235+row*110
 		var r = Parts.RIVALS[i]
 		var b = skirmish_rival(i)
-		if b.is_empty():
-			label("Over 100 kg. Choose Open to see rivals.",990,208,423,55,17,RED)
-			return
 		var s = Parts.stats(b)
-		button("",990,y,424,104,select_rival.bind(i),CARD,WHITE,17,GOLD if i==enemy else LINE)
-		label(r[0],1008,y+6,245,36,22,WHITE,heavy)
-		label("$%d"%r[1],1288,y+7,107,34,19,MINT,heavy,2)
-		label(Parts.options.frame[b.frame][0]+"   /   "+Parts.weapon_name(b),1008,y+40,396,27,16,GRAY)
-		label("%.2f kg / %d hull / %d armor / %.1f DPS"%[s.mass,s.hp,2*s.plate_hp,s.dps],1008,y+68,392,26,15,GOLD,mono)
+		var card = button("",990,y,424,102,select_rival.bind(i),CARD,WHITE,17,GOLD if i==enemy else LINE)
+		card.tooltip_text = rival_loadout(b)
+		if rival_refits:
+			card.tooltip_text += "\nOriginal class   /   "+Weight.NAMES[Weight.original_class(i)]
+		label(r[0],1004,y+3,215,35,21,GOLD if i==enemy else WHITE,heavy)
+		label(rival_class(s.mass),1218,y+5,103,32,16,BLUE,heavy,2)
+		label("$%d"%r[1],1323,y+5,76,32,18,MINT,heavy,2)
+		var kit = "   /   ".join([Parts.frame_name(b),Parts.weapon_name(b),rival_tools(b)])
+		label(kit,1005,y+37,396,27,16,GRAY).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label("%.2f kg / %d hull / %d armor / %.1f DPS"%[s.mass,s.hp,2*s.plate_hp,s.dps],1005,y+67,396,25,15,GOLD,mono)
 
 func turn_rivals(delta:int,pages:int):
 	rival_page = posmod(rival_page+delta,pages)
 	redraw()
 
 func select_rival(i:int):
+	rival_division = Weight.of(build,skirmish_open)
 	enemy = i
-	page(0)
+	page(PRACTICE)
 
 func arenas():
 	heading("Choose arena")
@@ -860,36 +1267,89 @@ func arenas():
 
 func select_arena(i:int):
 	arena_id = i
-	page(5 if friend_arena else 0)
+	page(5 if friend_arena else PRACTICE)
 
 func skirmish_rival(id:int) -> Dictionary:
 	return Weight.fit_rival(Parts.rival(id),id,Weight.of(build,skirmish_open))
 
-func footer():
+func workshop_footer():
 	panel(0,792,1440,108,INK)
 	panel(0,792,1440,1,LINE)
-	var rival = skirmish_rival(enemy)
-	var weight = "  /  %.2f kg"%Parts.stats(rival).mass if rival else ""
-	label("SKIRMISH  /  FREE REPAIRS"+weight,40,809,375,27,15,GRAY,mono)
-	label(Parts.RIVALS[enemy][0],40,834,225,44,26,WHITE,heavy)
-	panel(255,835,122,37,CARD,5)
-	label(Parts.RIVALS[enemy][2].to_upper(),255,835,122,37,16,GRAY,mono,1)
-	button("Change rival",402,829,151,45,page.bind(3),BG,WHITE,17,LINE)
-	label("WIN PRIZE",591,809,128,27,15,GRAY,mono)
-	icon("cash",591,843,25,MINT)
-	label("$%d"%Parts.RIVALS[enemy][1],624,832,115,45,26,MINT,heavy)
-	label("CHANGE ARENA",748,809,208,27,15,GRAY,mono)
-	button("",748,836,205,41,page.bind(4),CARD,WHITE,17,LINE)
-	label(Arena.NAMES[arena_id],760,836,144,41,18,WHITE,heavy)
-	icon("right",920,847,18,Arena.COLORS[arena_id])
 	var needed = Parts.missing(build)
-	if needed:
-		button("Review power systems" if needed=="power" else "Fit "+Parts.SLOTS[needed].to_lower(),988,813,426,66,finish_build.bind(needed),GOLD,INK,21)
-	elif rival.is_empty():
+	icon("tool" if needed else "check",41,830,29,GOLD if needed else MINT)
+	label("Build in progress" if needed else "Battle ready",85,820,434,50,22,WHITE,heavy)
+	if not needed:
+		button("Practice",988,813,426,66,page.bind(PRACTICE),GOLD,INK,21)
+	else:
+		fix_build_button(needed)
+
+func practice_panel():
+	var rival = skirmish_rival(enemy)
+	var info = Parts.RIVALS[enemy]
+	label("Opponent",990,103,236,48,25,WHITE,heavy)
+	button("Change rival",1230,105,184,44,page.bind(3),CARD,BLUE,17,LINE)
+	var card = panel(990,167,424,243,CARD,8,LINE)
+	label(info[0],1010,176,252,43,25,WHITE,heavy)
+	label(info[2].to_upper(),1265,179,129,39,17,GOLD,mono,2)
+	if rival:
+		var stats = Parts.stats(rival)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.tooltip_text = rival_loadout(rival)
+		var division = rival_class(stats.mass)
+		var category = "%s   /   %.2f kg"%[division,stats.mass]
+		var original = Weight.NAMES[Weight.original_class(enemy)]
+		if original!=division:
+			category += "   /   Refit from "+original
+		label(category,1010,217,390,29,16,BLUE,heavy)
+		label(Parts.frame_name(rival)+"   /   "+Parts.weapon_name(rival),1010,250,389,31,18,WHITE).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label(rival_tools(rival)+"   /   "+Parts.options.aim[rival.aim][0],1010,282,389,30,17,GRAY)
+		panel(1010,322,384,1,LINE)
+		var details = [["Hull","%d HP"%stats.hp],["Armor","%d HP"%(stats.plate_hp*2)],["Damage","%.1f /s"%stats.dps]]
+		for i in details.size():
+			var x = 1010+i*132
+			label(details[i][0],x,330,120,26,15,GRAY)
+			label(details[i][1],x,356,120,39,20,WHITE,heavy)
+	else:
+		label("Choose Open to fight above 100 kg.",1010,246,383,69,18,GOLD)
+	label("Arena",990,437,221,46,25,WHITE,heavy)
+	button("Change arena",1230,438,184,44,page.bind(4),CARD,BLUE,17,LINE)
+	button("",990,499,424,264,page.bind(4),CARD,WHITE,18,LINE)
+	var map = ArenaMap.new()
+	map.layout = Arena.new(arena_id)
+	put(map,1067,510,270,202)
+	label(Arena.NAMES[arena_id],1006,713,392,41,22,WHITE,heavy,1)
+
+func practice_footer():
+	var needed = Parts.missing(build)
+	panel(0,792,1440,108,INK)
+	panel(0,792,1440,1,LINE)
+	button("Workshop",40,820,180,51,page.bind(0),CARD,WHITE,18,LINE)
+	label("LOCAL   /   FREE REPAIRS",255,808,310,31,16,GRAY,mono)
+	var royale = section==ROYALE
+	label("Battle Royale" if royale else Parts.RIVALS[enemy][0],255,836,233,41,23,WHITE,heavy)
+	label("WIN PRIZE",506,808,148,31,16,GRAY,mono)
+	icon("cash",506,843,25,MINT)
+	label("$%d"%(Royale.PRIZE if royale else Parts.RIVALS[enemy][1]),539,834,159,43,24,MINT,heavy)
+	label("ARENA",748,808,206,31,16,GRAY,mono)
+	if royale:
+		label(Arena.ACID_NAME,748,836,205,41,20,WHITE,heavy)
+	else:
+		button(Arena.NAMES[arena_id],748,836,205,41,page.bind(4),CARD,WHITE,17,LINE)
+	if section not in [PRACTICE,ROYALE]:
+		button("Back to practice",988,813,426,66,page.bind(PRACTICE),CARD,WHITE,21,LINE)
+	elif needed:
+		fix_build_button(needed)
+	elif Weight.of(build,skirmish_open)==Weight.OVER:
 		label("Reduce mass or choose Open",988,813,426,66,21,RED,heavy,1)
 	else:
-		button("       ENTER ARENA",988,813,426,66,fight,GOLD,INK,22)
+		button("Enter arena",988,813,426,66,start_royale if royale else fight,GOLD,INK,22)
 		icon("battle",1081,832,28,INK)
+
+func fix_build_button(needed:String):
+	if needed=="frame":
+		button("Resolve component layout",988,813,426,66,open_layout,GOLD,INK,21)
+	else:
+		button("Review power systems" if needed=="power" else "Fit "+Parts.SLOTS[needed].to_lower(),988,813,426,66,finish_build.bind(needed),GOLD,INK,21)
 
 func finish_build(key:String):
 	section = 0
@@ -924,6 +1384,20 @@ func battle_camera_keys(delta:float):
 		stage.adjust_view(turn*delta*1.8,exp(zoom_dir*delta*1.2))
 
 func _input(event):
+	if intro:
+		if intro.can_skip and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE,KEY_ENTER,KEY_ESCAPE]:
+			get_viewport().set_input_as_handled()
+			end_intro()
+		return
+	if not sim and section==MENU:
+		menu.navigate(event)
+		return
+	if section==7 and not sim:
+		if event is InputEventKey and event.pressed and not event.echo and designer.shortcut(event):
+			get_viewport().set_input_as_handled()
+			return
+		if designer.modal():
+			return
 	if not sim and net.state:
 		if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
 			cancel_queue()
@@ -943,7 +1417,7 @@ func _input(event):
 			if sim.result==-1:
 				pause_match()
 		else:
-			page(0)
+			go_back()
 	if sim or field or section==6:
 		if sim and sim.result==-1 and not inspecting and event is InputEventKey and event.pressed and event.keycode in [KEY_R,KEY_HOME]:
 			stage.reset_battle_view()
@@ -979,6 +1453,7 @@ func setup_steam():
 			online_note = "Start Steam, sign in and retry."
 			return
 		net.attach(steam)
+		designer.steam.attach(steam)
 		net.launch(OS.get_cmdline_args())
 		if not net.invite_id:
 			net.launch(steam.getLaunchCommandLine().split(" ",false))
@@ -993,7 +1468,7 @@ func retry_steam():
 	redraw()
 
 func on_invite():
-	if not sim and not net.state and not color_popup:
+	if not sim and not net.state and not color_popup and section!=7:
 		online_menu()
 
 func online_menu():
@@ -1029,7 +1504,7 @@ func friend_list(index:=0):
 	redraw()
 
 func begin_online(mode:String,friend:=0,joining:=0):
-	if Parts.missing(build) or not Parts.valid(build,profile.machines,profile.wins):
+	if Parts.missing(build) or not Parts.valid(build,profile.machines,profile.wins,profile.progress):
 		online_failed("Finish equipping your robot first.")
 		return
 	online_note = ""
@@ -1044,7 +1519,7 @@ func online_panel():
 		button("Retry connection",990,327,424,58,retry_steam,GOLD,INK,19)
 		label("Solo battles are still available.",991,409,420,42,17,GRAY)
 		return
-	if friend_page>=0:
+	if friend_page>=0 and not net.state:
 		var people = net.friends()
 		var pages = maxi(1,ceili(people.size()/6.0))
 		friend_page = mini(friend_page,pages-1)
@@ -1085,7 +1560,7 @@ func online_panel():
 	elif online_note:
 		label(online_note,990,487,426,81,16,RED,heavy).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label("UNRANKED   /   1 VS 1",991,632,420,35,16,GOLD,mono)
-	label("Online fights leave your solo record, cash\nand unlocks unchanged.",991,675,424,65,17,GRAY)
+	label("Earn paint in both modes. Friend rewards use\nyour class or Open. Solo stats stay separate.",991,675,424,65,17,GRAY)
 	if int(ProjectSettings.get_setting("steam/initialization/app_id",0))==480:
 		label("Spacewar test  /  Start the game on both PCs",991,743,422,32,15,GRAY)
 	if net.state:
@@ -1117,8 +1592,8 @@ func online_start(duel,side:int):
 	start_duel(duel)
 
 func online_return():
-	garage()
-	online_menu()
+	friend_page = -1
+	garage(5)
 
 func _exit_tree():
 	net.cancel()
@@ -1153,35 +1628,65 @@ func career_next():
 	commit()
 
 func career_return():
-	garage()
-	page(6)
+	garage(6)
 
 func fight(bout_seed:=Match.RANDOM_SEED):
 	if net.state or online_side>=0:
 		return
-	if Parts.missing(build) or not Parts.valid(build,profile.machines,profile.wins):
+	if Parts.missing(build) or not Parts.valid(build,profile.machines,profile.wins,profile.progress):
 		return
 	var rival = skirmish_rival(enemy)
 	if not rival.is_empty():
 		start_duel(Match.new(build,rival,arena_id,bout_seed))
 
+func start_royale(bout_seed:=Match.RANDOM_SEED):
+	if net.state or online_side>=0 or career_fight or Parts.missing(build):
+		return
+	var division = Weight.of(build,skirmish_open)
+	if division!=Weight.OVER and Parts.valid(build,profile.machines,profile.wins,profile.progress):
+		start_duel(Royale.new(build,division,bout_seed))
+
 func start_duel(duel):
+	clear_intro()
+	recorded = false
+	prizes.clear()
+	reward_mode = Livery.PRACTICE
 	if career_fight:
+		reward_mode = Livery.CAREER
 		match_class = profile.career.division()
 	elif online_side>=0:
+		reward_mode = Livery.QUICK if net.mode==Net.QUICK else Livery.FRIEND
 		match_class = net.division
 	else:
 		match_class = Weight.of(build,skirmish_open)
+	reward_class = match_class
+	if reward_mode==Livery.FRIEND:
+		# Private duels allow mismatched robots. Credit each local entrant.
+		reward_class = mini(Weight.OPEN,Weight.of(duel.bots[online_side].build,quick_open))
 	dragging = false
 	paused = false
 	speed = 1.0
 	finishing = 0.0
-	elapsed = -1.2
+	elapsed = -0.8
 	sim = duel
 	scene(true)
 	stage.start_fight(sim)
 	match_ui()
 	sfx.stop_match()
+	intro = FightIntro.new()
+	put(intro,0,0,1440,900)
+	intro.setup(self)
+
+func clear_intro():
+	if intro:
+		ui.remove_child(intro)
+		intro.queue_free()
+		intro = null
+
+func end_intro():
+	if not intro:
+		return
+	clear_intro()
 	sfx.menu("start")
 
 func match_ui():
@@ -1190,10 +1695,13 @@ func match_ui():
 	# Only the arena accepts orbit gestures. Godot captures a drag through
 	# release, leaving button presses and the diagnostics screen independent.
 	var arena_input = Control.new()
-	put(arena_input,0,164,1440,650)
+	put(arena_input,0,130 if sim is Royale else 164,1440,684 if sim is Royale else 650)
 	arena_input.mouse_filter = Control.MOUSE_FILTER_STOP
 	arena_input.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	arena_input.gui_input.connect(battle_camera_input)
+	if sim is Royale:
+		royale_hud.build(self)
+		return
 	panel(0,0,1440,164,"060b12d9")
 	shade(0,164,1440,58,"060b12d9","060b1200")
 	shade(0,753,1440,147,"060b1200","060b12fa")
@@ -1261,6 +1769,9 @@ func match_ui():
 	update_hud()
 
 func update_hud():
+	if sim is Royale:
+		royale_hud.refresh(self)
+		return
 	camera_hint.visible = paused or elapsed<0
 	timer.text = "PAUSED" if paused else ("READY" if elapsed<0 else "%02d"%ceili(Match.LIMIT-sim.time))
 	for i in 2:
@@ -1324,9 +1835,11 @@ func update_hud():
 		hud[i][4].add_theme_color_override("font_color",Color(tint))
 
 func open_diagnostics():
+	clear_intro()
 	was_paused = paused
 	paused = true
 	inspecting = true
+	diagnostic_pair = 0
 	damage_pages = [0,0]
 	diagnostics()
 
@@ -1342,19 +1855,30 @@ func damage_page(side:int,index:int):
 	damage_pages[side] = index
 	diagnostics()
 
+func inspect_pair(pair:int):
+	diagnostic_pair = posmod(pair,4)
+	damage_pages = [0,0]
+	diagnostics()
+
 func diagnostics():
 	wipe()
 	panel(0,0,1440,900,"060b12e8")
 	label("SYSTEM DIAGNOSTICS",42,25,670,56,32,WHITE,title_font)
-	label("SEED  %d"%sim.match_seed,517,29,301,48,16,GRAY,mono,1)
+	label("SEED  %d"%sim.match_seed,456 if sim is Royale else 517,29,285,48,16,GRAY,mono,1)
 	var mode = "PAUSED" if sim.result==-1 else "MATCH REPORT"
-	label("%s    /    %.1f s"%[mode,sim.time],698,29,440,48,18,GRAY,mono,2)
+	var timing = "%.1f s"%sim.time if sim is Royale else "%s    /    %.1f s"%[mode,sim.time]
+	label(timing,698,29,440,48,18,GRAY,mono,2)
 	var back = ("Back to match" if was_paused else "Resume") if sim.result==-1 else "Back to results"
 	button(back,1176,28,222,49,close_diagnostics,GOLD,INK,18)
+	if sim is Royale:
+		icon_button("left",757,30,46,44,inspect_pair.bind(diagnostic_pair-1),"Previous robots")
+		icon_button("right",903,30,46,44,inspect_pair.bind(diagnostic_pair+1),"Next robots")
+		label("%02d / %02d"%[diagnostic_pair*2+1,diagnostic_pair*2+2],803,32,100,40,16,WHITE,mono,1)
 	for i in 2:
-		var b = sim.bots[i]
+		var index = diagnostic_pair*2+i if sim is Royale else i
+		var b = sim.bots[index]
 		var x = 42+686*i
-		var color = BLUE if i==0 else RED
+		var color = Arena.BANDS[index] if sim is Royale else (BLUE if i==0 else RED)
 		panel(x,105,670,742,BG,10,LINE)
 		panel(x+16,105,638,3,color)
 		label(b.build.name.to_upper(),x+24,122,420,44,26,color,title_font)
@@ -1407,6 +1931,17 @@ func cycle_speed():
 	speed_button.text = "%.1fx"%speed
 
 func forfeit():
+	if sim is Royale and sim.result==-1:
+		if sim.bots[0].out:
+			# After elimination the player may skip the spectator time.
+			# Resolve the same seeded fight to preserve the final placings.
+			while sim.result==-1:
+				sim.step()
+			stage.animate(sim,0)
+		else:
+			sim.withdraw()
+		finish()
+		return
 	if online_side>=0 and sim.result==-1:
 		if net.peer:
 			net.send("quit")
@@ -1425,27 +1960,41 @@ func perspective() -> int:
 	return int(sim.result!=online_side)
 
 func finish():
-	if online_side>=0:
-		sfx.stop_match(false)
-		sfx.menu(["win","loss","toggle"][perspective()])
-		report()
+	if recorded or sim.result<0:
 		return
+	clear_intro()
+	var before = Livery.owned(profile.wins,profile.progress)
+	var round_number = 0
 	if career_fight:
+		round_number = profile.career.grid.size()
 		career_prize = profile.career.resolve(profile,sim)
 		if career_prize<0:
 			return
-	else:
+	elif sim is Royale:
+		profile.award(sim.result,Royale.PRIZE)
+	elif online_side<0:
 		profile.reward(sim.result,enemy)
-	saved = profile.save()
+	recorded = true
+	var completed = sim.reason not in ["Withdrawal","Match interrupted"]
+	if completed:
+		profile.record_fight(reward_mode,reward_class,perspective()==0,round_number)
+		for prize in Livery.owned(profile.wins,profile.progress):
+			if prize not in before:
+				prizes.append(prize)
+	if online_side<0 or completed:
+		saved = profile.save()
 	sfx.stop_match(false)
-	sfx.menu(["win","loss","toggle"][sim.result])
+	sfx.menu(["win","loss","toggle"][perspective()])
 	report()
 
 func report():
 	wipe()
+	if sim is Royale:
+		RoyaleUI.report(self)
+		return
 	panel(0,0,1440,900,"060b1288")
 	panel(411,237,618,426,BG,12,LINE)
-	var mode = "ONLINE" if online_side>=0 else "SKIRMISH"
+	var mode = "ONLINE" if online_side>=0 else "PRACTICE"
 	if career_fight:
 		var league = "WORLD" if profile.career.league==profile.career.WORLD else profile.career.LEAGUES[profile.career.league].to_upper()
 		mode = league+"   /   "+career_round
@@ -1463,25 +2012,37 @@ func report():
 	label(title,429,299,582,82,43 if title=="WORLD CHAMPION" else 55,GOLD if winner else [MINT,RED,WHITE][outcome],title_font,1)
 	label("%s   /   %.1f s"%[sim.reason,sim.time],433,386,574,39,21,WHITE,heavy,1)
 	label("%s  %d HP     vs     %s  %d HP"%[sim.bots[0].build.name,ceili(sim.bots[0].hp),sim.bots[1].build.name,ceili(sim.bots[1].hp)],432,432,576,36,18,GRAY,heavy,1)
+	if prizes.size()>0:
+		var lines = PackedStringArray()
+		var line = "Unlocked   /   "
+		for prize in prizes:
+			var next = line+prize
+			if heavy.get_string_size(next,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x>570:
+				lines.append(line.trim_suffix("   +   "))
+				line = ""
+			line += prize+"   +   "
+		lines.append(line.trim_suffix("   +   "))
+		label("\n".join(lines),423,511,594,44,15,MINT,heavy,1)
 	if online_side>=0:
-		label(online_note if online_note else "Unranked   /   vs "+online_name,431,486,578,43,19,GOLD,heavy,1)
+		var online_info = "Unranked   /   vs "+online_name if saved else "Could not save cosmetic progress"
+		label(online_note if online_note else online_info,431,477,578,39,19,GOLD,heavy,1)
 		button("Online menu",450,562,214,62,online_return,CARD,WHITE,19)
 	else:
 		var payout = career_prize if career_fight else Parts.RIVALS[enemy][1]
 		var msg = "+$%d    /    Balance $%d"%[payout,profile.cash] if sim.result==0 else "No prize    /    Balance $%d"%profile.cash
-		label(msg if saved else "Could not save match result",431,486,578,43,23,GOLD,heavy,1)
-		var prize = Parts.Livery.reward(profile.wins) if sim.result==0 else ""
-		if prize:
-			label("Unlocked    /    "+prize,423,526,594,30,17,MINT,heavy,1)
-		elif career_fight:
+		label(msg if saved else "Could not save match result",431,477,578,39,23,GOLD,heavy,1)
+		if career_fight and prizes.is_empty():
 			var cost = profile.career.quote().reduce(func(a,b): return a+b,0)
 			var note = "Full repair   /   $%d"%cost if cost else "No repairs needed"
 			label(note,423,526,594,30,17,GRAY,heavy,1)
-		if career_fight:
-			button("View bracket",450,562,214,62,career_return,CARD,BLUE,19)
-		else:
+		if not career_fight:
 			button("Rematch",450,562,214,62,fight,CARD,WHITE,19)
-	button("Return to builder",683,562,307,62,garage,GOLD,INK,19)
+	if career_fight:
+		button("Return to career",566,562,308,62,career_return,GOLD,INK,19)
+	elif online_side>=0:
+		button("Workshop",683,562,307,62,garage,GOLD,INK,19)
+	else:
+		button("Return to practice",683,562,307,62,garage.bind(PRACTICE),GOLD,INK,19)
 	button("View diagnostics",594,677,252,49,open_diagnostics,CARD,BLUE,18,LINE)
 
 func _process(delta:float):
@@ -1492,6 +2053,15 @@ func _process(delta:float):
 		steam.call("run_callbacks")
 	net.poll(delta)
 	if not sim:
+		if section==MENU:
+			stage.angle = wrapf(stage.angle+delta*0.12,-PI,PI)
+			stage.orbit()
+		return
+	if intro:
+		if not paused:
+			intro.advance(minf(delta,0.1),sfx)
+			if intro.time>=FightIntro.END:
+				end_intro()
 		return
 	if sim.result==-1 and not inspecting:
 		battle_camera_keys(minf(delta,0.1))
@@ -1524,6 +2094,9 @@ func _process(delta:float):
 			return
 		elapsed -= Match.DT
 		sfx.tick(sim)
+		if sim is Royale:
+			for index in sim.eliminated:
+				stage.elimination(sim.bots[index])
 		for action in sim.events:
 			stage.burst(sim,action)
 	sfx.engines(sim,delta)
@@ -1532,7 +2105,12 @@ func _process(delta:float):
 	stage.animate(sim,dt if sim.time>0 else 0.0)
 	update_hud()
 	if sim.result!=-1:
-		if sim.reason=="Knockout":
+		if sim is Royale:
+			finishing = 1.0
+			wipe()
+			var banner = sim.bots[sim.winner].build.name.to_upper()+" WINS" if sim.winner>=0 else "NO SURVIVORS"
+			label(banner,110,58,1220,96,56,GOLD,title_font,1).add_theme_constant_override("outline_size",9)
+		elif sim.reason=="Knockout":
 			finishing = 1.15
 			wipe()
 			stage.knockout(sim)
@@ -1597,6 +2175,7 @@ func mount_panel():
 			rating += "  /  %d RPM"%roundi(arm.omega*60/TAU)
 	label(rating,1035,271,334,28,15,GOLD,mono,1)
 	var board = MountBoard.new()
+	board.custom = build.get("custom",{})
 	board.mounts = current_mounts()
 	board.active = selected_arm
 	board.others = build.weapons if utility else build.utilities

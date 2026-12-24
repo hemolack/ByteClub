@@ -13,7 +13,7 @@ var jets := {}
 var remainder := 0.0
 var rng := RandomNumberGenerator.new()
 
-func _init(world:Node3D):
+func _init(world:Node3D,count:=2):
 	var quad = QuadMesh.new()
 	quad.size = Vector2.ONE
 	var mat = ShaderMaterial.new()
@@ -25,13 +25,13 @@ func _init(world:Node3D):
 	batch.mesh = quad
 	batch.instance_count = LIMIT
 	batch.visible_instance_count = 0
-	batch.custom_aabb = AABB(Vector3(-16,-5,-14),Vector3(32,20,28))
+	batch.custom_aabb = AABB(Vector3(-22,-5,-17),Vector3(44,20,34))
 	var flames = MultiMeshInstance3D.new()
 	flames.name = "FireParticles"
 	flames.multimesh = batch
 	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(flames)
-	for i in 2:
+	for i in count:
 		var light = OmniLight3D.new()
 		light.light_color = Color("ff7d28")
 		light.omni_range = 2.9
@@ -41,14 +41,15 @@ func _init(world:Node3D):
 
 func ignite(sim,action:Dictionary,rig:Node3D):
 	var bot = sim.bots[action.source]
-	var target = sim.bots[1-action.source]
+	var index:int = action.get("target",1-action.source)
+	var target = sim.bots[index]
 	var mount = (bot.arms if action.strike else bot.tools)[action.arm]
 	# Use the calculated contact on the opponent. Follow its motion for
 	# the short duration of the burst, even with a lateral or rear nozzle.
 	var offset:Vector2 = (action.contact-target.pos).rotated(target.angle)
 	if target.inverted:
 		offset.x *= -1
-	jets[rig.get_instance_id()] = {"muzzle":rig.get_meta("nozzle"),"source":action.source,
+	jets[rig.get_instance_id()] = {"muzzle":rig.get_meta("nozzle"),"source":action.source,"target":index,
 		"mount":mount,"offset":Vector3(offset.x,0.8,offset.y),"time":0.29 if action.strike else 0.32}
 
 func spawn(pos:Vector3,velocity:Vector3,duration:float,size:float,ember:bool,jet:bool):
@@ -119,11 +120,11 @@ func advance(sim,fighters:Array,camera:Camera3D,dt:float):
 			if jet.time<=0 or not jet.mount.working or sim.disabled(bot) or sim.result!=-1:
 				jets.erase(key)
 				continue
-			torch(jet,fighters[1-jet.source])
+			torch(jet,fighters[jet.target])
 			jet.time -= STEP
-		for i in 2:
+		for i in sim.bots.size():
 			var bot = sim.bots[i]
-			if bot.fire<=0:
+			if bot.fire<=0 or bot.out!="":
 				continue
 			for part in bot.components:
 				if part.get("burn",0)>0:

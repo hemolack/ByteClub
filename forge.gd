@@ -1,4 +1,4 @@
-extends "res://chassis.gd"
+extends "res://custom_frame.gd"
 
 func robot(root:Node,b:Dictionary) -> Node3D:
 	var bot = pivot(root,Vector3.ZERO)
@@ -10,13 +10,16 @@ func robot(root:Node,b:Dictionary) -> Node3D:
 	for part in ["wheels","plates","jaws","links"]:
 		bot.set_meta(part,[])
 	var pod = hull
-	if b.frame in Parts.BODY:
+	if b.has("custom"):
+		custom_frame(bot,hull,b)
+	elif b.frame in Parts.BODY:
 		spinner_body(bot,hull,b)
 	elif b.frame<=F.BULWARK:
 		box_frame(bot,hull,b)
 	else:
 		pod = special_frame(bot,hull,b)
-	systems(bot,hull,b)
+	if not b.has("custom"):
+		systems(bot,hull,b)
 	var rigs = []
 	var tools = []
 	for i in b.weapons.size()+b.utilities.size():
@@ -26,7 +29,9 @@ func robot(root:Node,b:Dictionary) -> Node3D:
 			rigs.append(bot)
 			continue
 		var parent = pod if b.frame==F.JOINT and m.z>40 else hull
-		var pos = Parts.mount_pos(b.frame,m)
+		var pos = Parts.position(b,m)
+		if b.has("custom"):
+			parent = bot.get_meta("sections")[S.segment(b.custom,S.mount(m).y)]
 		var roof = pos.y>=1.5
 		var rig = pivot(parent,pos,Vector3(0,-deg_to_rad(m.yaw),0))
 		rig.set_meta("hardware",true)
@@ -41,7 +46,7 @@ func robot(root:Node,b:Dictionary) -> Node3D:
 		if (utility and m.id==Parts.TORCH) or (not utility and m.id==W.FLAME):
 			rig.set_meta("nozzle",pivot(arm,Vector3(0,0,0.88 if utility else 0.97)))
 		if utility:
-			mount_utility(rig,arm,m,paint,b.frame)
+			mount_utility(rig,arm,m,paint,b)
 			tools.append(rig)
 		else:
 			mount_weapon(rig,arm,m.id,paint,trim)
@@ -51,10 +56,10 @@ func robot(root:Node,b:Dictionary) -> Node3D:
 	coat_robot(bot,hull,b)
 	return bot
 
-func mount_utility(rig,arm,m,paint,frame:int):
+func mount_utility(rig,arm,m,paint,b:Dictionary):
 	match m.id:
 		1:
-			var support = Parts.fork_support(frame,m)
+			var support = Parts.fork_support(b.frame,m,b)
 			box(rig,Vector3(0,0,support.x/2),Vector3(0.18,0.13,support.x),paint)
 			box(rig,Vector3(0,-support.y/2,support.x),Vector3(0.19,support.y+0.11,0.22),EDGE)
 			arm.position = Vector3(0,-support.y,support.x)

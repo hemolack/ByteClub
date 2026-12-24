@@ -3,25 +3,40 @@ extends "res://geometry.gd"
 const Arena = preload("res://arena.gd")
 const FLOOR = Vector3(-PI/2,0,0)
 var world:Node3D
+var floor_plan:Arena
+var acid:ShaderMaterial
+var bubbles:Array[Node3D] = []
 var saws:Array[Node3D] = []
 var drums:Array[Node3D] = []
 
 func build(root:Node3D,layout:Arena):
 	world = root
+	floor_plan = layout
 	var x = layout.rail.x
 	var z = layout.rail.y
 	var accent:String = Arena.COLORS[layout.id]
-	var deck:String = ["273442","1d383f","373335"][layout.id]
-	box(world,Vector3(0,-0.47,0),Vector3(110,0.46,110),"0e1621")
-	box(world,Vector3(0,-0.24,0),Vector3(x*2+0.4,0.46,z*2+0.28),deck)
-	for i in range(-floori(x/2),floori(x/2)+1):
-		box(world,Vector3(i*2,0,0),Vector3(0.018,0.01,2*z-0.12),DARK)
-	for i in range(-floori(z/2),floori(z/2)+1):
-		box(world,Vector3(0,0,i*2),Vector3(2*x,0.01,0.018),DARK)
+	var royale = layout.id==Arena.ACID
+	if royale:
+		cauldron(layout)
+	else:
+		var deck:String = ["273442","1d383f","373335"][layout.id]
+		box(world,Vector3(0,-0.47,0),Vector3(110,0.46,110),"0e1621")
+		box(world,Vector3(0,-0.24,0),Vector3(x*2+0.4,0.46,z*2+0.28),deck)
+		for i in range(-floori(x/2),floori(x/2)+1):
+			box(world,Vector3(i*2,0,0),Vector3(0.018,0.01,2*z-0.12),DARK)
+		for i in range(-floori(z/2),floori(z/2)+1):
+			box(world,Vector3(0,0,i*2),Vector3(2*x,0.01,0.018),DARK)
 	for side in [-1,1]:
 		var team = "24c5ec" if side<0 else "ff5634"
+		if royale:
+			team = accent
 		for k in [-1,1]:
-			box(world,Vector3(2*side+0.275*k,0.053,0),Vector3(0.57,0.032,2*z-0.25),"405364",Vector3(0,0,-k*0.23))
+			var offset = 2*side+0.275*k
+			if royale:
+				for end in [-1,1]:
+					box(world,Vector3(offset,0.053,end*(z+4.2)/2),Vector3(0.57,0.032,z-4.45),"405364",Vector3(0,0,-k*0.23))
+			else:
+				box(world,Vector3(offset,0.053,0),Vector3(0.57,0.032,2*z-0.25),"405364",Vector3(0,0,-k*0.23))
 		box(world,Vector3(side*x,0.32,0),Vector3(0.44,0.74,2*z+0.78),DARK)
 		box(world,Vector3(side*x,0.70,0),Vector3(0.16,0.038,2*z+0.78),team,Vector3.ZERO,1.3)
 		box(world,Vector3(0,0.32,side*z),Vector3(2*x+0.3,0.74,0.46),DARK)
@@ -38,8 +53,10 @@ func build(root:Node3D,layout:Arena):
 			box(world,Vector3(p,-0.17,side*(z+0.69)),Vector3(1.24,0.08,0.14),EDGE)
 		for p in spacing(z,2.08):
 			box(world,Vector3(side*(x-0.01),0.41,p),Vector3(0.75,1.0,0.41),EDGE)
-		if layout.id!=Arena.PIT:
+		if layout.id in [Arena.YARD,Arena.FOUNDRY]:
 			start_grid(layout,side,team)
+	if royale:
+		return
 	var radius = [3.3,3.46,1.35][layout.id]
 	ring(world,Vector3(0,0.012,0),radius,0.041,"8093a2" if layout.id==Arena.PIT else accent)
 	ring(world,Vector3(0,0.012,0),radius+0.14,0.015,STEEL)
@@ -78,7 +95,7 @@ func start_grid(layout:Arena,side:int,color:String):
 	stencil(world,"01" if side<0 else "02",Vector3(x,0.023,3.18),0.96,color,FLOOR)
 
 func saw_track(side:int):
-	var x = Arena.SAW_X*side
+	var x = floor_plan.saw_position(side,0).x
 	var length = (Arena.TRAVEL+Arena.SAW_RADIUS)*2
 	box(world,Vector3(x,0.025,0),Vector3(0.82,0.03,length),RUBBER)
 	for k in [-1,1]:
@@ -117,10 +134,75 @@ func shredder(point:Vector2):
 			for n in 3:
 				box(shaft,Vector3(x,0,0),Vector3(0.18,0.86,0.12),STEEL,Vector3(n*PI/3+j*0.38,0,0))
 
+func cauldron(layout:Arena):
+	var r = Arena.ACID_RADIUS
+	var half = layout.rail
+	box(world,Vector3(0,-3,0),Vector3(110,0.42,110),"091218")
+	# A continuous deck with a circular opening. Each radial strip runs
+	# to the rectangle edge, including the exact four corner bearings.
+	var angles = []
+	for i in 96:
+		angles.append(i*TAU/96)
+	for sx in [-1,1]:
+		for sz in [-1,1]:
+			angles.append(fposmod(Vector2(sx*half.x,sz*half.y).angle(),TAU))
+	angles.sort()
+	var deck = SurfaceTool.new()
+	deck.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in angles.size():
+		var a = Vector3(cos(angles[i-1]),0,sin(angles[i-1]))
+		var b = Vector3(cos(angles[i]),0,sin(angles[i]))
+		var ea = a/maxf(absf(a.x)/half.x,absf(a.z)/half.y)
+		var eb = b/maxf(absf(b.x)/half.x,absf(b.z)/half.y)
+		for vertex in [a*r,ea,eb,a*r,eb,b*r,a*r,b*r,b*r-Vector3.UP,a*r,b*r-Vector3.UP,a*r-Vector3.UP]:
+			deck.set_normal(Vector3.UP)
+			deck.add_vertex(vertex)
+	var panel = mesh(world,deck.commit(),Vector3.DOWN*0.01,"223238",Vector3.ZERO,0)
+	panel.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for axis in 2:
+		for i in range(-floori(half[axis]/2),floori(half[axis]/2)+1):
+			var gap = sqrt(maxf(0,(r+0.1)*(r+0.1)-4*i*i))
+			var length = half[1-axis]-gap
+			for k in [-1,1]:
+				var mid = k*(gap+length*0.5)
+				box(world,Vector3(2*i,0,mid) if axis==0 else Vector3(mid,0,2*i),Vector3(0.026,0.01,length) if axis==0 else Vector3(length,0.01,0.026),DARK)
+	for side in [-1,1]:
+		saw_track(side)
+		stencil(world,"CAULDRON",Vector3(side*13.9,0.022,side*5.1),0.91,"557376",FLOOR)
+		stencil(world,"ACID",Vector3(0,0.024,side*5.23),0.88,"d3ee4c",Vector3(-PI/2,0,PI if side<0 else 0))
+	for point in Arena.ACID_GRINDERS:
+		shredder(point)
+	for i in Arena.PADS.size():
+		var p = Arena.PADS[i]
+		var color = Arena.BANDS[i]
+		ring(world,Vector3(p.x,0.012,p.y),2.16,0.033,color,0.25)
+		stencil(world,"%02d"%(i+1),Vector3(p.x,0.025,p.y),1.6,color,FLOOR)
+	ring(world,Vector3(0,0.01,0),r+0.32,0.32,DARK).scale.y = 0.12
+	for i in 48:
+		var a = i*TAU/48
+		box(world,Vector3(sin(a),0.058,cos(a))*(r+0.33),Vector3(0.24,0.022,0.57),"ffd235",Vector3(0,a+0.42,0))
+	ring(world,Vector3(0,0.06,0),r,0.058,"cdff38",1.1)
+	ring(world,Vector3(0,0.024,0),r+0.68,0.033,STEEL)
+	var liquid = cyl(world,Vector3(0,-0.51,0),r,0.2,"a8e812",Vector3.ZERO,96)
+	acid = ShaderMaterial.new()
+	acid.shader = preload("res://acid.gdshader")
+	liquid.material_override = acid
+	for i in 36:
+		var angle = i*2.39996
+		var pos = Vector3(cos(angle),0,sin(angle))*sqrt((i+1)/37.0)*(r-0.23)
+		bubbles.append(mesh(world,SphereMesh.new(),pos,"d8ff58",Vector3.ZERO,1.25))
+
 func animate(time:float):
+	if acid:
+		acid.set_shader_parameter("clock",time)
+		for i in bubbles.size():
+			var phase = fposmod(i*0.713+time*(0.64+0.11*(i%7)),1.0)
+			var bubble = bubbles[i]
+			bubble.position.y = -0.52+phase*0.34
+			bubble.scale = Vector3.ONE*(0.03+sin(phase*PI)*(0.15+0.075*(i%4)))
 	for i in saws.size():
 		var side = 2*i-1
-		var point = Arena.saw(side,time)
+		var point = floor_plan.saw_position(side,time)
 		saws[i].position = Vector3(point.x,-0.12,point.y)
 		saws[i].rotation.x = -side*time*19
 	for i in drums.size():

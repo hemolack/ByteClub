@@ -90,6 +90,7 @@ func icon(kind,x,y,sz,color:=GRAY):
 	node.kind = kind
 	node.tint = Color(color)
 	put(node,x,y,sz,sz)
+	return node
 
 func button(t,x,y,w,h,action:Callable,color:=CARD,fg:=WHITE,sz:=17,outline:="",radius:=6) -> Button:
 	var b = Button.new()
@@ -136,6 +137,7 @@ func shade(x,y,w,h,top:String,bottom:String):
 	rect.texture = texture
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	put(rect,x,y,w,h)
+	return rect
 
 func meter(x,y,w,h,value:float,col:String):
 	panel(x,y,w,h,LINE,2)

@@ -8,6 +8,7 @@ const CYAN = Color("60d6f8")
 signal selected(index:int)
 signal preview
 signal committed
+var custom = {}
 var mounts:Array
 var others:Array = []
 var active:int
@@ -29,14 +30,26 @@ func _draw():
 		draw_line(Vector2(12+n*20,8),Vector2(12+n*20,222),Color("152231"))
 	for n in 11:
 		draw_line(Vector2(8,17+n*20),Vector2(416,17+n*20),Color("152231"))
-	draw_rect(Rect2(CENTER-HALF,2*HALF),Color("263b4e"))
-	draw_rect(Rect2(CENTER-HALF,2*HALF),Color("60839d"),false,1.4)
-	for sign_x in [-1,1]:
-		for sign_y in [-1,1]:
-			var wheel = Rect2(CENTER+Vector2(sign_x*119-10,sign_y*45-22),Vector2(20,44))
-			draw_rect(wheel,Color("334759"))
-			for n in 5:
-				draw_line(wheel.position+Vector2(2,n*8+6),wheel.position+Vector2(18,n*8+6),Color("16212d"),3)
+	if custom:
+		for cell in Parts.Structure.pieces(custom):
+			var poly = PackedVector2Array()
+			for v in cell.poly:
+				poly.append(CENTER-v*HALF/12)
+			draw_colored_polygon(poly,Color("263b4e"))
+			poly.append(poly[0])
+			draw_polyline(poly,Color("60839d"),1.4)
+		for i in 4:
+			var pos = CENTER-Parts.Structure.anchor(custom,0,i)*HALF/12
+			draw_rect(Rect2(pos-Vector2(10,22),Vector2(20,44)),Color("334759"))
+	else:
+		draw_rect(Rect2(CENTER-HALF,2*HALF),Color("263b4e"))
+		draw_rect(Rect2(CENTER-HALF,2*HALF),Color("60839d"),false,1.4)
+		for sign_x in [-1,1]:
+			for sign_y in [-1,1]:
+				var wheel = Rect2(CENTER+Vector2(sign_x*119-10,sign_y*45-22),Vector2(20,44))
+				draw_rect(wheel,Color("334759"))
+				for n in 5:
+					draw_line(wheel.position+Vector2(2,n*8+6),wheel.position+Vector2(18,n*8+6),Color("16212d"),3)
 	for p in [Vector2(HALF.x,0),Vector2(0,HALF.y)]:
 		draw_dashed_line(CENTER-p,CENTER+p,Color("57768d"),1,5)
 	caption("FRONT",Vector2(7,24),69,CYAN)

@@ -107,12 +107,12 @@ func pit():
 			g.label("Intact",1220,y,160,44,16,UI.MINT,g.mono,2)
 	if total:
 		repair_button("Repair all    /    $%d"%total,-1,total,981,626,399,50)
-		var note = "Need cash? Skirmishes pay prizes\nand never damage your career robot." if total>g.profile.cash else "Damage carries over. Repair all before\nswitching robots between tournaments."
+		var note = "Need cash? Practice pays prizes\nand never damages your career robot." if total>g.profile.cash else "Damage carries over. Repair all before\nswitching robots between tournaments."
 		g.label(note,982,685,404,61,17,UI.GRAY)
 	else:
 		g.label("No repairs needed",982,623,399,44,19,UI.MINT,g.heavy)
 		var note = "Choose your next robot in the builder." if c.finished() else "One fixed build per tournament."
-		g.label(note+"\nSkirmishes include free repairs.",982,676,405,65,17,UI.GRAY)
+		g.label(note+"\nPractice includes free repairs.",982,676,405,65,17,UI.GRAY)
 
 func repair_button(text:String,i:int,cost:int,x:int,y:int,w:int,h:int):
 	if cost>g.profile.cash:
@@ -123,7 +123,7 @@ func repair_button(text:String,i:int,cost:int,x:int,y:int,w:int,h:int):
 
 func footer():
 	g.panel(0,788,1440,112,UI.BG)
-	g.button("Back to builder",36,813,208,62,g.page.bind(0),UI.CARD,UI.WHITE,18,UI.LINE)
+	g.button("Workshop",36,813,208,62,g.page.bind(0),UI.CARD,UI.WHITE,18,UI.LINE)
 	var title = Arena.NAMES[c.arena()]
 	var detail = "Eight robots   /   The losing robot is eliminated"
 	var action = "Enter tournament"

@@ -25,6 +25,11 @@ func press(game,title:String):
 			return
 	check(false,"Missing button "+title)
 
+func return_to_career(game):
+	check(not game.ui.get_children().any(func(node): return node is Button and node.text=="Return to builder"),"Tournament result has no builder shortcut")
+	press(game,"Return to career")
+	check(game.section==6 and game.sim==null and not game.career_fight,"Return directly to career after a tournament fight")
+
 func complete(p,result:int):
 	var duel = p.career.bout()
 	duel.result = result
@@ -36,6 +41,37 @@ func loadout(extra:int) -> Dictionary:
 		Parts.add_weapon(b,Parts.Weapon.SAW)
 	Parts.provision(b)
 	return b
+
+func practice_roster():
+	var seen = {}
+	var weapons = {}
+	var tools = {}
+	var names = {}
+	for d in range(Weight.OPEN+1):
+		var ids = Weight.practice_ids(d)
+		check(ids.size()>= (5 if d==Weight.OPEN else 10),"Original opponents in "+Weight.NAMES[d])
+		var frames = {}
+		for id in ids:
+			var b = Parts.rival(id)
+			var stats = Parts.stats(b)
+			var actual = Weight.of(b)
+			check(not seen.has(id) and not names.has(b.name),"Distinct practice bot "+b.name)
+			seen[id] = true
+			names[b.name] = true
+			check(actual==(Weight.OVER if d==Weight.OPEN else d),"Original division by mass "+b.name)
+			check(Weight.fit_rival(Parts.rival(id),id,Weight.OPEN)==b and stats.ready,"Original loadout in Open "+b.name)
+			frames[b.frame] = true
+			for m in b.weapons:
+				weapons[m.id] = true
+			for m in b.utilities:
+				tools[m.id] = true
+		check(frames.size()>=5,"Chassis variety in "+Weight.NAMES[d])
+		if d!=Weight.OPEN:
+			var combined = ids + Weight.practice_ids(d,true)
+			combined.sort()
+			check(combined==range(Parts.RIVALS.size()),"Originals and refits cover roster exactly once")
+	check(seen.size()==Parts.RIVALS.size(),"Open includes the complete roster")
+	check(weapons.size()==Parts.options.weapon.size()-1 and tools.size()==Parts.options.tool.size()-1,"Every weapon and utility represented")
 
 func weight_classes():
 	for d in Weight.LIMITS.size():
@@ -230,12 +266,13 @@ func ui_flow():
 	var p = game.profile
 	var c = p.career
 	p.build = loadout(17)
+	press(game,"Practice")
 	game.fight()
 	check(game.sim==null,"Skirmish blocks overweight builds")
 	press(game,"Open")
 	game.fight()
 	check(game.match_class==Weight.OPEN and game.sim.bots[1].build==Parts.rival(0),"Skirmish Open keeps original rival")
-	game.garage()
+	game.garage(game.MENU)
 	press(game,"Career")
 	game.career_next()
 	check(c.grid.is_empty() and not game.career_open,"Open choice is mode-specific")
@@ -254,23 +291,31 @@ func ui_flow():
 	b.hp -= 10
 	game.sim.result = 0
 	game.finish()
+	game.finish()
+	check(game.prizes.size()==5 and "Rookie decal" in game.prizes and "Pinwheel pattern" in game.prizes,"First Club win includes legacy, class and league paint")
+	var after_win = p.progress.duplicate()
+	check(after_win.get(Parts.Livery.key(Parts.Livery.CAREER,Weight.LIGHT,Parts.Livery.Goal.FIGHTS))==1,"Only one player bout counts")
 	press(game,"View diagnostics")
 	game.close_diagnostics()
 	check(p.cash==100 and p.wins==1 and c.points==1,"Result screen does not pay twice")
-	press(game,"View bracket")
+	return_to_career(game)
 	press(game,"Start semifinal")
 	check(not game.stage.fighters[0].get_meta("wheels")[1].visible,"Missing wheel stays missing in 3D")
 	game.forfeit()
-	press(game,"View bracket")
+	return_to_career(game)
 	check(c.finished() and p.losses==1,"Withdrawal eliminates player")
 	var bill = c.quote()
-	press(game,"Back to builder")
-	game.fight()
+	press(game,"Workshop")
+	press(game,"Practice")
+	press(game,"Enter arena")
 	check(not game.career_fight and game.sim.bots[0].lost==0,"Skirmish starts pristine")
 	game.sim.bots[0].hp = 0
 	game.forfeit()
-	game.garage()
+	press(game,"Return to practice")
+	check(game.section==game.PRACTICE and game.sim==null,"Practice result returns to local match setup")
 	check(c.quote()==bill and p.cash==100,"Free skirmish repairs preserve the career bill")
+	check(p.progress==after_win,"Career and Practice withdrawals do not count for paint")
+	press(game,"Main menu")
 	press(game,"Career")
 	press(game,"Repair all    /    $%d"%bill.reduce(func(a,v):return a+v,0))
 	check(c.wear.is_empty() and p.cash<100,"Repair from pit")
@@ -283,10 +328,12 @@ func ui_flow():
 		if game.sim.result!=-1 and game.finishing==0:
 			break
 	check(game.sim.result in [0,1] and c.grid.size()>1,"End-to-end autonomous round")
+	return_to_career(game)
 	game.queue_free()
 	await process_frame
 
 func run():
+	practice_roster()
 	weight_classes()
 	circuit()
 	armor_saves()

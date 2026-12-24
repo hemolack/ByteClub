@@ -47,6 +47,10 @@ static func blueprint(data) -> Dictionary:
 			if mount.is_empty():
 				return {}
 			b[key].append(mount)
+	if data.has("custom"):
+		b.custom = Parts.Structure.decode(data.custom)
+		if b.custom.is_empty():
+			return {}
 	b.look = fields(data.get("look"),Parts.Livery.DEFAULT)
 	if b.look.is_empty() or not data.look.get("decals") is Array or data.look.decals.size()>64:
 		return {}
@@ -56,7 +60,8 @@ static func blueprint(data) -> Dictionary:
 		if decal.is_empty():
 			return {}
 		b.look.decals.append(decal)
-	if not Parts.valid(b,[0,1,2,3,4],100) or not Parts.missing(b).is_empty():
+	# A peer supplies artwork IDs, never its private achievement history.
+	if not Parts.valid(b,[0,1,2,3,4],0,{},false) or not Parts.missing(b).is_empty():
 		return {}
 	return b
 
@@ -88,6 +93,9 @@ static func snapshot(sim) -> Dictionary:
 		for pack in b.packs:
 			row.append(pack.burn)
 			row.append(int(pack.ignited))
+		for joint in b.joints:
+			row.append(joint.angle)
+			row.append(joint.cool)
 		bots.append(row)
 	return {"tick":roundi(sim.time/Match.DT),"bots":bots,"result":sim.result,"reason":sim.reason}
 
@@ -110,7 +118,7 @@ static func valid_frame(frame,previous:int) -> bool:
 
 static func correct(b:Dictionary,row:Array) -> bool:
 	var count = VECTORS.size()*2+VALUES.size()+FLAGS.size()+b.components.size()
-	count += b.arms.size()*2+b.tools.size()+b.packs.size()*2
+	count += b.joints.size()*2+b.arms.size()*2+b.tools.size()+b.packs.size()*2
 	if row.size()!=count:
 		return false
 	# Check the whole row before mutating anything displayed by diagnostics.
@@ -157,6 +165,10 @@ static func correct(b:Dictionary,row:Array) -> bool:
 	for pack in b.packs:
 		pack.burn = maxf(0,row[i])
 		pack.ignited = bool(row[i+1])
+		i += 2
+	for joint in b.joints:
+		joint.angle = clampf(row[i],-joint.limit,joint.limit)
+		joint.cool = clampf(row[i+1],0,4)
 		i += 2
 	if changed:
 		b.damage_revision += 1

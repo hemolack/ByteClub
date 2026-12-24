@@ -29,8 +29,8 @@ func client(side:int):
 	game.profile.machines = [0,1,2,3,4]
 	game.profile.wins = 25
 	game.profile.build = Parts.rival(2) if side else Parts.starter()
-	game.garage()
-	game.online_menu()
+	game.garage(game.MENU)
+	press(game,"Online")
 	return game
 
 func press(game,title:String):
@@ -49,6 +49,7 @@ func handshake(a,b):
 	check(a.sim!=null and b.sim!=null,"Both peers started: %s %s"%[a.online_note,b.online_note])
 	if not a.sim or not b.sim:
 		return false
+	check(a.intro.names==b.intro.names and not a.intro.can_skip and not b.intro.can_skip,"Shared intro order and duration")
 	check(a.online_side==0 and b.online_side==1,"Host and guest assigned")
 	check(a.sim.bots[1].build==b.build and b.sim.bots[0].build==a.build,"Canonical builds and sides")
 	check(a.sim.match_seed>0 and a.sim.match_seed==b.sim.match_seed and a.sim.arena.id==b.sim.arena.id,"Shared arena and seed")
@@ -68,10 +69,10 @@ func play(a,b):
 	b.sim.bots[0].hp -= 1
 	b.sim.bots[0].panels[0].hp -= 5
 	var corrected = false
-	for tick in 1300:
+	for tick in 1300+ceili(a.FightIntro.END*20):
 		a._process(0.05)
 		b._process(0.05)
-		if tick==28:
+		if not corrected and b.sim.time>=0.2 and b.sim.time<0.3:
 			corrected = b.sim.bots[0].hp==a.sim.bots[0].hp and b.sim.bots[0].panels[0].hp==a.sim.bots[0].panels[0].hp
 		if a.sim.result!=-1 and b.sim.result!=-1 and a.finishing==0 and b.finishing==0:
 			break
@@ -84,7 +85,13 @@ func play(a,b):
 	check((a.perspective()==2 and b.perspective()==2) or a.perspective()+b.perspective()==1,"Result from each player's side")
 	for game in [a,b]:
 		check(game.profile.wins==25 and game.profile.cash==0 and game.profile.losses==0,"No solo rewards")
-		check(not FileAccess.file_exists(game.profile.path),"No write to garage")
+		var loaded = game.Profile.new()
+		loaded.path = game.profile.path
+		loaded.load_data()
+		var key = Parts.Livery.key(game.reward_mode,game.reward_class,Parts.Livery.Goal.FIGHTS)
+		check(loaded.progress.get(key,0)>0 and loaded.progress==game.profile.progress,"Persist online cosmetic progress")
+		var win_key = Parts.Livery.key(game.reward_mode,game.reward_class,Parts.Livery.Goal.WINS)
+		check((loaded.progress.get(win_key,0)>0)==(game.perspective()==0),"Credit the local winner")
 		press(game,"Online menu")
 	check(bus.rooms.is_empty(),"Lobby cleaned up")
 
@@ -179,20 +186,27 @@ func run():
 		check(left.accepted==b.net.me,"Accept matched session")
 		a.net.receive({"identity":"steamid:1","payload":PackedByteArray()})
 		check(a.net.state=="Playing","Ignore packets from outsiders")
+		check(a.reward_mode==Parts.Livery.QUICK and b.reward_mode==Parts.Livery.QUICK,"Quick Match rewards")
 		play(a,b)
 	await process_frame
+	press(a,"Open")
 	press(a,"Challenge Friend")
 	press(a,Arena.NAMES[a.arena_id])
 	a.select_arena(Arena.FOUNDRY)
 	check(a.section==5 and a.friend_page==0,"Return to friend list after arena selection")
 	press(a,"Invite")
+	check(a.ui.get_children().any(func(n):return n is Button and n.text=="Cancel"),"challenge waiting screen offers cancellation")
 	check(right.prompts.size()==1 and left.getLobbyData(a.net.lobby,Net.KEY)==Net.FRIEND and bus.rooms[a.net.lobby].mode==0,"Private, targeted invitation")
 	right.join_requested.emit(right.prompts[0][0],left.id)
 	press(b,"Accept")
 	if handshake(a,b):
 		check(b.sim.arena.id==Arena.FOUNDRY,"Friend joins selected arena")
+		check(a.reward_mode==Parts.Livery.FRIEND and b.reward_mode==Parts.Livery.FRIEND,"Private rewards")
+		check(a.reward_class==Weight.OPEN and b.reward_class==Weight.LIGHT,"Each friend chooses their own reward class")
 		play(a,b)
 	await process_frame
+	a.set_open(false)
+	var before_interrupt = [a.profile.progress.duplicate(),b.profile.progress.duplicate()]
 	# Concurrent empty searches produce two owners. Only one switches rooms.
 	press(a,"Quick Match")
 	press(b,"Quick Match")
@@ -248,7 +262,9 @@ func run():
 	press(a,"Cancel")
 	check(bus.rooms.is_empty(),"Cancel leaves waiting lobby")
 	weight_queues(a,b)
+	check([a.profile.progress,b.profile.progress]==before_interrupt,"Withdrawals and disconnects give no progress")
 	for game in [a,b]:
+		DirAccess.remove_absolute(game.profile.path)
 		game.queue_free()
 	await process_frame
 	bus.clients.clear()

@@ -30,26 +30,29 @@ func _init(a:Dictionary,b:Dictionary,arena_id:=Arena.PIT,bout_seed:=RANDOM_SEED)
 	match_seed = randi_range(1,2147483647) if bout_seed==RANDOM_SEED else bout_seed
 	rng.seed = match_seed
 	arena = Arena.new(arena_id)
-	for i in 2:
-		var build = [a,b][i]
-		var s = Parts.stats(build)
-		bots.append({"build":build,"s":s,"hp":float(s.hp),"battery":s.runtime,
-			"pos":arena.spawn*(1-2*i),"angle":PI*(0.5-i),"velocity":Vector2.ZERO,
-			"hit":0.0,"arms":s.arms,"grabbing":false,"tools":s.tools,"stun":0.0,"net":0.0,"incoming_nets":[],"flip":0.0,"phase":0.0,
-			"heat":0.0,"thermal_recovery":0.0,"held":0.0,"down":0.0,"inverted":false,"turn_over":false,
-			"height":0.0,"out":"","wheel":1.0,"slip":0.0,"plates":0,"cutter":0.0,"rail":0.0,"hinge":0.0})
-		Motion.initialize(bots.back())
-		Components.initialize(bots.back())
-		var bot = bots.back()
-		bot.driver = {"start":0.0,"flank":0.77,"stand_off":0.45,"aim":0.0,"goal":0.0,"next":0.0}
-		if match_seed!=CONTROL_SEED:
-			bot.pos += Vector2(rng.randf_range(-1,1),rng.randf_range(-1,1))*START_SPREAD
-			bot.angle += rng.randf_range(-0.10,0.10)
-			bot.driver.start = rng.randf_range(0.0,0.12)
-			bot.driver.flank = rng.randf_range(0.66,0.88)*(-1 if rng.randi()%2 else 1)
-			bot.driver.stand_off = rng.randf_range(0.28,0.62)
-			choose_line(bot.driver)
-			bot.driver.aim = bot.driver.goal
+	add_bot(a)
+	add_bot(b)
+
+func add_bot(build:Dictionary):
+	var i = bots.size()
+	var s = Parts.stats(build)
+	bots.append({"slot_id":i,"holder":-1,"build":build,"s":s,"hp":float(s.hp),"battery":s.runtime,
+		"pos":arena.spawn*(1-2*i),"angle":PI*(0.5-i),"velocity":Vector2.ZERO,
+		"hit":0.0,"arms":s.arms,"grabbing":false,"tools":s.tools,"stun":0.0,"net":0.0,"incoming_nets":[],"flip":0.0,"phase":0.0,
+		"heat":0.0,"thermal_recovery":0.0,"held":0.0,"down":0.0,"inverted":false,"turn_over":false,
+		"height":0.0,"out":"","wheel":1.0,"slip":0.0,"plates":0,"cutter":0.0,"rail":0.0,"hinge":0.0})
+	Motion.initialize(bots.back())
+	Components.initialize(bots.back())
+	var bot = bots.back()
+	bot.driver = {"start":0.0,"flank":0.77,"stand_off":0.45,"aim":0.0,"goal":0.0,"next":0.0}
+	if match_seed!=CONTROL_SEED:
+		bot.pos += Vector2(rng.randf_range(-1,1),rng.randf_range(-1,1))*START_SPREAD
+		bot.angle += rng.randf_range(-0.10,0.10)
+		bot.driver.start = rng.randf_range(0.0,0.12)
+		bot.driver.flank = rng.randf_range(0.66,0.88)*(-1 if rng.randi()%2 else 1)
+		bot.driver.stand_off = rng.randf_range(0.28,0.62)
+		choose_line(bot.driver)
+		bot.driver.aim = bot.driver.goal
 
 # Commit to a line for part of a second, then ease into the next one.
 # Only the fixed combat clock advances these decisions.
@@ -60,11 +63,29 @@ func choose_line(driver:Dictionary):
 func forward(bot:Dictionary) -> Vector2:
 	return Vector2(sin(bot.angle),cos(bot.angle))
 
+func support(bot:Dictionary,dir:Vector2) -> float:
+	if not bot.s.has("design"):
+		return bot.s.radius
+	var limit = 0.2
+	var local = Motion.local_point(bot,dir)
+	for cell in bot.s.design.cells:
+		if cell.zone and bot.joints[cell.zone-1].hp<=0:
+			continue
+		for v in cell.poly:
+			limit = maxf(limit,local.dot(v)*Parts.Structure.STEP)
+	for wheel in bot.wheels:
+		if wheel.hp>0:
+			limit = maxf(limit,local.dot(wheel.pos)+0.22+0.2*absf(local.y))
+	return limit
+
+func ramp(b:Dictionary) -> bool:
+	return b.build.frame==F.WEDGE or (b.s.has("design") and b.build.custom.slope>=b.build.custom.height-2 and b.joints.all(func(j):return j.hp>0))
+
 func separation(a:Dictionary,b:Dictionary) -> float:
 	var dir:Vector2 = (b.pos-a.pos).normalized()
-	var nose_a = 0.0 if a.s.body else maxf(0,forward(a).dot(dir))
-	var nose_b = 0.0 if b.s.body else maxf(0,forward(b).dot(-dir))
-	return a.s.radius+b.s.radius+0.51*(nose_a+nose_b)
+	var nose_a = 0.0 if a.s.body or a.s.has("design") else maxf(0,forward(a).dot(dir))
+	var nose_b = 0.0 if b.s.body or b.s.has("design") else maxf(0,forward(b).dot(-dir))
+	return support(a,dir)+support(b,-dir)+0.51*(nose_a+nose_b)
 
 # Two low transverse ridges sit on the arena panel seams.
 static func floor_height(pos:Vector2) -> float:
@@ -129,7 +150,10 @@ func firing_angle(a:Dictionary,arm:Dictionary) -> float:
 func origin_offset(a:Dictionary,arm:Dictionary) -> Vector2:
 	var front = forward(a)
 	var side = Vector2(-front.y,front.x)*(-1 if a.inverted else 1)
-	var pos = Parts.mount_pos(a.build.frame,arm.mount)
+	var pos = Parts.position(a.build,arm.mount)
+	for idx in arm.get("zone",0):
+		var joint = a.joints[idx]
+		pos.z = joint.pos.y+(pos.z-joint.pos.y)*cos(joint.angle)
 	var scaled:bool = a.build.frame<=F.BULWARK
 	return front*pos.z*(a.s.length if scaled else 1.0)-side*pos.x*(a.s.width if scaled else 1.0)
 
@@ -152,8 +176,11 @@ func lead_weapon(a:Dictionary) -> Dictionary:
 				return tool
 	return lead
 
+func approach(a:Dictionary,b:Dictionary) -> Vector2:
+	return b.pos-a.pos
+
 func move_bot(a:Dictionary,b:Dictionary):
-	var delta:Vector2 = b.pos-a.pos
+	var delta = approach(a,b)
 	var gap:float = delta.length()-separation(a,b)
 	var lead = lead_weapon(a)
 	var bearing = 0.0 if lead.is_empty() else firing_angle(a,lead)
@@ -191,11 +218,39 @@ func move_bot(a:Dictionary,b:Dictionary):
 	var traction:float = a.wheel*(0.12 if a.net>0 else 1.0)*(0.32 if a.slip>0 else 1.0)
 	var desired:Vector2 = course*a.s.speed*sqrt(a.power_ratio)*thrust*alignment*traction
 	var grip:float = Parts.options.drive[a.build.drive][6]*traction
+	if a.s.has("design"):
+		grip *= a.s.design.balance
 	var accel = minf(Motion.GRAVITY*0.80*grip,19.0*a.s.speed*a.power_ratio/5.0)
 	a.velocity = a.velocity.move_toward(desired,accel*DT)
 
+# Hinges run on the match clock. A passive pod follows panel seams, a powered
+# pod cycles under load and transfers an impulse only inside its contact arc.
+func mechanisms(i:int,a:Dictionary,b:Dictionary,actions:Array):
+	for j in a.joints:
+		j.cool = maxf(0,j.cool-DT)
+		if not j.working:
+			continue
+		var front = forward(a)
+		var delta:Vector2 = b.pos-a.pos
+		var ready = not disabled(a) and b.flip<=0 and b.down<=0 and front.dot(delta.normalized())>0.86 and delta.length()<=separation(a,b)+0.20
+		var target = -atan2(floor_height(a.pos+front*(j.pos.y+0.55))-floor_height(a.pos),0.55)
+		if j.mode and j.cool<=0 and ready:
+			j.cool = 2.6
+			var lift = j.mode==1
+			var power = a.power_ratio*j.limit/deg_to_rad(40)
+			actions.append({"source":i,"target":b.slot_id,"hazard":"LIFTER" if lift else "STRIKER",
+				"weapon":W.HAMMER if not lift else W.LIFT,"tool":0,"strike":false,"fire":false,
+				"deflect":false,"strip":false,"dir":front,"push":2.2*power,"lift":5.8*power if lift else 0.0,
+				"damage":(3 if lift else 11)*power,"contact":b.pos-delta.normalized()*support(b,-delta.normalized())})
+		if j.mode==1 and j.cool>1.95:
+			target = -j.limit
+		elif j.mode==2 and j.cool<1.4:
+			target = -j.limit
+		j.angle = move_toward(j.angle,clampf(target,-j.limit,j.limit),DT*(2.1 if j.mode==1 else 5.5))
+
 func attacks(i:int,a:Dictionary,b:Dictionary) -> Array:
 	var actions = []
+	mechanisms(i,a,b,actions)
 	if disabled(a) or b.down>0:
 		return actions
 	for idx in a.arms.size():
@@ -211,7 +266,7 @@ func attacks(i:int,a:Dictionary,b:Dictionary) -> Array:
 func contact_point(a:Dictionary,b:Dictionary,muzzle:Vector2,aim:Vector2) -> Vector2:
 	var n:Vector2 = (b.pos-a.pos).normalized()
 	var side = n.orthogonal()
-	var edge:Vector2 = b.pos-n*b.s.radius
+	var edge:Vector2 = b.pos-n*support(b,-n)
 	var from:Vector2 = a.pos+muzzle
 	var projected = from+aim*maxf(0.0,(edge-from).dot(aim))
 	var offset = clampf((projected-edge).dot(side),-b.s.radius*0.94,b.s.radius*0.94)
@@ -224,7 +279,7 @@ func utility(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
 	var muzzle = origin_offset(a,tool)
 	var aim = basis_dir(a.angle+firing_angle(a,tool))
 	if tool.id==1:
-		var support = Parts.fork_support(a.build.frame,tool.mount)
+		var support = Parts.fork_support(a.build.frame,tool.mount,a.build)
 		var offset = aim*support.x
 		if a.build.frame<=F.BULWARK:
 			var local = offset.rotated(a.angle)*Vector2(a.s.width,a.s.length)
@@ -232,13 +287,13 @@ func utility(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
 		muzzle += offset
 	var delta:Vector2 = b.pos-a.pos-muzzle
 	var pitch = deg_to_rad(tool.mount.pitch)
-	var distance:float = delta.length()-b.s.radius
+	var distance:float = delta.length()-support(b,-delta.normalized())
 	var reach:float = {1:1.61,2:4.88,4:3.98,Parts.TORCH:2.93}[tool.id]
 	if tool.id!=4:
 		var minimum = 0.72 if tool.id==Parts.TORCH else 0.80
 		if delta.normalized().dot(aim)<minimum:
 			return {}
-		var height = Parts.mount_pos(a.build.frame,tool.mount).y
+		var height = Parts.position(a.build,tool.mount).y
 		if tool.id==1:
 			height = 0.28
 		var tip:float = height+sin(pitch)*minf(distance,2.0)
@@ -249,7 +304,7 @@ func utility(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
 		return {}
 	tool.cool = tool.interval
 	var fire = tool.id==Parts.TORCH
-	return {"source":i,"arm":idx,"weapon":-1,"dir":delta.normalized(),"damage":1.0 if fire else 0.0,
+	return {"source":i,"target":b.slot_id,"arm":idx,"weapon":-1,"dir":delta.normalized(),"damage":1.0 if fire else 0.0,
 		"push":0.0,"tool":tool.id,"strike":false,"fire":fire,"deflect":false,"strip":false,
 		"contact":contact_point(a,b,muzzle,aim)}
 
@@ -269,7 +324,7 @@ func attack(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
 	var aim = basis_dir(a.angle+firing_angle(a,arm))
 	var align = target.normalized().dot(aim)
 	var pitch = deg_to_rad(arm.mount.pitch)
-	var action = {"source":i,"arm":idx,"weapon":w,"dir":dir,"damage":0.0,"push":0.0,"tool":0,"strike":false,
+	var action = {"source":i,"target":b.slot_id,"arm":idx,"weapon":w,"dir":dir,"damage":0.0,"push":0.0,"tool":0,"strike":false,
 		"fire":false,"deflect":false,"energy":1.0,"strip":false}
 	var arc = 0.58 if w in [W.DRUM,W.EGG,W.TWIN,W.MID,W.PLATTER] else 0.85
 	var ready:bool = arm.cool<=0 and (not arm.spinning or arm.spin>=0.64)
@@ -290,7 +345,7 @@ func attack(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
 	if ready and arm.spinning:
 		# Sweep the rotor to its tooth radius from its hub. The front bumper
 		# extends beyond the hull. A wide roller can also engage at either end.
-		var surface:float = b.s.radius+(0.0 if b.s.body else 0.35*maxf(0.0,-forward(b).dot(dir)))
+		var surface:float = support(b,-dir)+(0.0 if b.s.body or b.s.has("design") else 0.35*maxf(0.0,-forward(b).dot(dir)))
 		var hub:Vector2 = Vector2.ZERO if Parts.integrated(w) else muzzle+aim*arm.hub*cos(pitch)
 		var to_target:Vector2 = delta-hub
 		if w in [W.DRUM,W.EGG]:
@@ -304,7 +359,7 @@ func attack(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
 		action.strike = true
 		action.pitch = arm.mount.pitch
 		var power:float = arm.damage
-		action.contact = b.pos-dir*b.s.radius if Parts.integrated(w) else contact_point(a,b,muzzle,aim)
+		action.contact = b.pos-dir*support(b,-dir) if Parts.integrated(w) else contact_point(a,b,muzzle,aim)
 		action.engagement = 1.0 if Parts.integrated(w) else clampf(align*cos(pitch),0.2,1.0)
 		var frontal = dir.dot(forward(b)) < -0.60
 		if w==W.FLAME:
@@ -313,7 +368,7 @@ func attack(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
 			power *= 1.16 if not b.cage else 0.83
 		elif not frontal and not b.s.body:
 			power *= 1.32
-		if frontal and b.build.frame==F.WEDGE and b.wheel>0.55 and w in Parts.HORIZONTAL and w!=W.OVER:
+		if frontal and ramp(b) and b.wheel>0.55 and w in Parts.HORIZONTAL and w!=W.OVER:
 			action.deflect = true
 			power *= 0.39
 		action.damage += power
@@ -325,16 +380,18 @@ func resolve(action:Dictionary):
 	if action.is_empty():
 		return
 	var a = bots[action.source]
-	var b = bots[1-action.source]
+	var b = bots[action.get("target",1-action.source)]
 	var w:int = action.weapon
 	var arm = a.arms[action.arm] if action.strike else {}
+	if action.get("lift",0)>0:
+		Motion.launch(b,action.lift*sqrt(32.0/b.mass),false)
 	match action.tool:
 		1:
 			Motion.launch(b,7.8*sqrt(32.0/b.mass),false)
 			action.push += 4.7
 		2:
 			# Like the other ranged utilities, aim and range are checked at launch.
-			var gap:float = (b.pos-a.pos-origin_offset(a,a.tools[action.arm])).length()-b.s.radius
+			var gap:float = (b.pos-a.pos-origin_offset(a,a.tools[action.arm])).length()-support(b,-action.dir)
 			var ticks = roundi(clampf(0.15+gap*0.035,0.15,0.33)/DT)
 			action.flight = {"left":ticks,"ticks":ticks}
 			b.incoming_nets.append(action.flight)
@@ -354,6 +411,7 @@ func resolve(action:Dictionary):
 		elif w in Parts.GRAPPLES:
 			if b.flip<=0:
 				a.grabbing = w==W.GRAB or (a.grabbing and b.held>0)
+				b.holder = action.source
 				b.held_by = action.arm
 				b.held = maxf(b.held,{W.CRUSH:0.83,W.GRAB:1.46,W.CLAMP:1.73}[w])
 				b.velocity = Vector2.ZERO
@@ -364,6 +422,8 @@ func resolve(action:Dictionary):
 	var point = Motion.local_point(b,action.contact-b.pos)
 	if action.fire:
 		var resistance = b.s.heat if Components.covered(b,int(point.x>=0)) else Parts.MATERIALS[b.build.base][5]
+		if b.s.has("design") and Components.covered(b,int(point.x>=0)):
+			resistance = b.s.design.skins[int(point.x>=0)].heat
 		action.damage /= resistance
 		var pinned:bool = b.held>0 or b.flip>0
 		if action.tool==Parts.TORCH and pinned:
@@ -401,8 +461,8 @@ func boundary(b:Dictionary):
 		return
 	if b.rail<=0 and (b.held>0 or b.velocity.length()>5.7):
 		var normal = (p-p.clamp(-arena.limit,arena.limit)).normalized()
-		var edge = normal*b.s.radius
-		var hit = {"hazard":"RAIL","target":0 if is_same(b,bots[0]) else 1,"weapon":-1,
+		var edge = normal*support(b,normal)
+		var hit = {"hazard":"RAIL","target":b.slot_id,"weapon":-1,
 			"strike":false,"tool":0,"deflect":false,"fire":false,"damage":15.0,
 			"strip":false,"contact":p+edge}
 		Components.hit(b,hit,Motion.local_point(b,edge))
@@ -440,6 +500,37 @@ func floor_hazard(index:int):
 	b.hit = 0.12
 	events.append(hit)
 
+func separate(a:Dictionary,b:Dictionary):
+	var diff:Vector2 = b.pos-a.pos
+	var overlap:float = separation(a,b)-diff.length()
+	if overlap>0 and absf(a.height-b.height)<1.15:
+		var normal = diff.normalized() if diff.length_squared()>0.00001 else forward(a)
+		var shift = normal*overlap
+		var ratio:float = a.mass/(a.mass+b.mass)
+		var approach:float = (a.velocity-b.velocity).dot(normal)
+		if approach>2.7:
+			contacts.append(["bump",(a.pos+b.pos)*0.5,approach])
+		if approach>0:
+			var bounce = normal*approach*1.14
+			a.velocity -= bounce*(1.0-ratio)
+			b.velocity += bounce*ratio
+		a.pos -= shift*(1.0-ratio)
+		b.pos += shift*ratio
+		for i in 2:
+			var wedge = a if i==0 else b
+			if ramp(wedge) and wedge.wheel>0.55 and not disabled(wedge) and forward(wedge).dot(diff.normalized()*(1-2*i))>0.76:
+				var other = b if i==0 else a
+				other.slip = 0.37
+
+func check_failure(bot:Dictionary):
+	if bot.hp<=0:
+		bot.out = "Knockout"
+	elif bot.storage<=0:
+		bot.out = "Power system destroyed"
+	elif bot.battery<=0:
+		Components.refresh(bot)
+		bot.out = "Out of fuel" if bot.build.power==5 else "Battery depleted"
+
 func step():
 	events.clear()
 	contacts.clear()
@@ -463,25 +554,7 @@ func step():
 	# Integrate both positions after grip constraints are applied.
 	for bot in bots:
 		bot.pos += bot.velocity*DT
-	var diff:Vector2 = b.pos-a.pos
-	var overlap:float = separation(a,b)-diff.length()
-	if overlap>0 and absf(a.height-b.height)<1.15:
-		var normal = diff.normalized() if diff.length_squared()>0.00001 else forward(a)
-		var shift = normal*overlap
-		var ratio:float = a.mass/(a.mass+b.mass)
-		var approach:float = (a.velocity-b.velocity).dot(normal)
-		if approach>2.7:
-			contacts.append(["bump",(a.pos+b.pos)*0.5,approach])
-		if approach>0:
-			var bounce = normal*approach*1.14
-			a.velocity -= bounce*(1.0-ratio)
-			b.velocity += bounce*ratio
-		a.pos -= shift*(1.0-ratio)
-		b.pos += shift*ratio
-		for i in 2:
-			var wedge = bots[i]
-			if wedge.build.frame==F.WEDGE and wedge.wheel>0.55 and not disabled(wedge) and forward(wedge).dot(diff.normalized()*(1-2*i))>0.76:
-				bots[1-i].slip = 0.37
+	separate(a,b)
 	for bot in bots:
 		boundary(bot)
 	# Both weapons commit before either side takes damage.
@@ -493,13 +566,7 @@ func step():
 		for i in 2:
 			floor_hazard(i)
 	for bot in bots:
-		if bot.hp<=0:
-			bot.out = "Knockout"
-		elif bot.storage<=0:
-			bot.out = "Power system destroyed"
-		elif bot.battery<=0:
-			Components.refresh(bot)
-			bot.out = "Out of fuel" if bot.build.power==5 else "Battery depleted"
+		check_failure(bot)
 	if a.out or b.out:
 		result = 2 if a.out and b.out else (1 if a.out else 0)
 		reason = a.out if a.out else b.out
