@@ -2,6 +2,9 @@ extends RefCounted
 
 const Parts = preload("res://parts.gd")
 const S = Parts.Structure
+const Wire = preload("res://match_wire.gd")
+const BOT_FILE = "byte_club_bot.json"
+const BOT_FORMAT = "byte_club_bot_1"
 const TACTICS_FILE = "byte_club_tactics.json"
 const FILE = "robot_fighters_chassis.json"
 const TERMS = "https://steamcommunity.com/sharedfiles/workshoplegalagreement"
@@ -13,6 +16,17 @@ var status = ""
 var items = []
 var programs = []
 var downloads = {}
+var bot_sharing := false
+var bots = []
+var bot_downloads = {}
+var bot_status := ""
+
+func enable_bots(enabled:bool):
+	bot_sharing = enabled
+	if not enabled:
+		bots.clear()
+		bot_downloads.clear()
+		bot_status = ""
 
 func attach(steam):
 	if api==steam:
@@ -29,6 +43,53 @@ func browse():
 	if available():
 		api.activateGameOverlayToWebPage("https://steamcommunity.com/workshop/browse/?appid=%d&searchtext=Byte+Club"%api.getAppID(),0)
 
+func browse_bots():
+	if bot_sharing and available():
+		api.activateGameOverlayToWebPage("https://steamcommunity.com/workshop/browse/?appid=%d&searchtext=Byte+Club+Robot"%api.getAppID(),0)
+
+static func bot_doc(raw) -> Dictionary:
+	if not raw is Dictionary or raw.get("format")!=BOT_FORMAT:
+		return {}
+	# Reconstruct only blueprint fields, including custom geometry and tactics.
+	var robot = Wire.blueprint(raw.get("robot"))
+	return {"format":BOT_FORMAT,"robot":robot} if robot else {}
+
+func sync_bots():
+	if not bot_sharing:
+		return
+	if not available():
+		bot_status = "Sign in to Steam to sync robots."
+		return
+	var installed = []
+	var waiting = 0
+	var rejected = 0
+	for id in api.getSubscribedItems(false):
+		var state = api.getItemState(id)
+		if not (state & 4) or state & 8:
+			if not bot_downloads.has(id):
+				bot_downloads[id] = true
+				if not api.downloadItem(id,true):
+					bot_downloads.erase(id)
+					rejected += 1
+					continue
+			waiting += 1
+			continue
+		var info = api.getItemInstallInfo(id)
+		var folder = info.get("folder","")
+		if not folder is String or not folder.is_absolute_path() or not FileAccess.file_exists(folder.path_join(BOT_FILE)):
+			continue
+		var doc = bot_doc(read_json(folder,BOT_FILE,Wire.MAX_PACKET))
+		if not doc:
+			rejected += 1
+			continue
+		installed.append({"id":id,"robot":doc.robot})
+	bots = installed
+	bot_status = "1 robot synced" if bots.size()==1 else "%d robots synced"%bots.size()
+	if waiting:
+		bot_status += "   /   %d pending"%waiting
+	if rejected:
+		bot_status += "   /   %d skipped"%rejected
+
 func tactic_doc(raw) -> Dictionary:
 	if not raw is Dictionary or raw.get("format")!="byte_tactics_1":
 		return {}
@@ -41,7 +102,10 @@ func tactic_doc(raw) -> Dictionary:
 	return {"format":"byte_tactics_1","name":title,"program":program}
 
 func read_item(folder:String,program:=false) -> Dictionary:
-	var filename = TACTICS_FILE if program else FILE
+	var raw = read_json(folder,TACTICS_FILE if program else FILE,MAX_BYTES)
+	return tactic_doc(raw) if program else Parts.read_design(raw)
+
+func read_json(folder:String,filename:String,limit:int):
 	if not folder.is_absolute_path():
 		return {}
 	var dir = DirAccess.open(folder)
@@ -51,12 +115,12 @@ func read_item(folder:String,program:=false) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
 	var file = FileAccess.open(path,FileAccess.READ)
-	if not file or file.get_length()>MAX_BYTES:
+	if not file or file.get_length()>limit:
 		return {}
 	var json = JSON.new()
 	if json.parse(file.get_as_text())!=OK:
 		return {}
-	return tactic_doc(json.data) if program else Parts.read_design(json.data)
+	return json.data
 
 func refresh():
 	items.clear()
@@ -83,7 +147,16 @@ func refresh():
 		status = "%d chassis, %d programs, %d pending"%[items.size(),programs.size(),waiting]
 
 func downloaded(result:int,id:int,app_id:int):
-	if not downloads.has(id) or app_id!=api.getAppID():
+	if app_id!=api.getAppID():
+		return
+	if bot_sharing and bot_downloads.has(id):
+		bot_downloads.erase(id)
+		if result==1:
+			sync_bots()
+		else:
+			bot_status = "Robot download failed (%d). Retry sync."%result
+		changed.emit()
+	if not downloads.has(id):
 		return
 	downloads.erase(id)
 	if result==1:
@@ -137,24 +210,49 @@ func publish(doc:Dictionary):
 	if not available() or data.is_empty():
 		status = "Connect Steam and check the design."
 		return
+	var preview = tactics_thumbnail(data.program) if program else thumbnail(data.shape)
+	var name = data.name if program else data.shape.name
+	stage_upload(data,preview,name,TACTICS_FILE if program else FILE,"Tactics" if program else "Chassis")
+
+func publish_bot(robot:Dictionary,preview:Image):
+	if not bot_sharing or not pending.is_empty():
+		return
+	var data = bot_doc({"format":BOT_FORMAT,"robot":robot})
+	if not available() or not data or JSON.stringify(data).to_utf8_buffer().size()>Wire.MAX_PACKET:
+		bot_status = "Check the robot and your Steam connection."
+		return
+	if not preview or preview.is_empty():
+		bot_status = "Robot preview unavailable. Please try again."
+		return
+	stage_upload(data,preview,data.robot.name,BOT_FILE,"Robot")
+
+func stage_upload(data:Dictionary,preview:Image,title:String,filename:String,tag:String):
 	var path = ProjectSettings.globalize_path("user://upload_%d_%d"%[Time.get_unix_time_from_system(),Time.get_ticks_usec()])
 	var content = path.path_join("content")
 	if DirAccess.dir_exists_absolute(path) or DirAccess.make_dir_recursive_absolute(content)!=OK:
-		status = "Could not prepare the upload folder."
+		if tag=="Robot":
+			bot_status = "Could not prepare the upload folder."
+		else:
+			status = "Could not prepare the upload folder."
 		return
-	pending = {"app":api.getAppID(),"path":path,"content":content,"id":0,"name":data.name if program else data.shape.name,"terms":false,
-		"file":TACTICS_FILE if program else FILE,"tag":"Tactics" if program else "Chassis"}
+	pending = {"app":api.getAppID(),"path":path,"content":content,"id":0,"name":title,"terms":false,
+		"file":filename,"tag":tag}
 	var file = FileAccess.open(content.path_join(pending.file),FileAccess.WRITE)
 	if not file or not file.store_string(JSON.stringify(data)):
 		finish("Could not save the design for upload.")
 		return
 	file.close()
-	var preview = tactics_thumbnail(data.program) if program else thumbnail(data.shape)
 	if preview.save_png(path.path_join("preview.png"))!=OK:
 		finish("Could not create the preview.")
 		return
-	status = "Creating Workshop item…"
+	set_progress("Creating Workshop item…")
 	api.createItem(pending.app,0)
+
+func set_progress(message:String):
+	if pending.tag=="Robot":
+		bot_status = message
+	else:
+		status = message
 
 func created(result:int,id:int,terms:bool):
 	if pending.is_empty() or pending.id!=0:
@@ -168,10 +266,13 @@ func created(result:int,id:int,terms:bool):
 	var description = "Custom chassis for Byte Club. Subscribe, then sync in Chassis Studio."
 	if pending.tag=="Tactics":
 		description = "Combat tactics for Byte Club. Subscribe, then sync in Combat tactics > Programs."
-	if handle==-1 or not api.setItemTitle(handle,"Byte Club • "+pending.name) or not api.setItemDescription(handle,description) or not api.setItemTags(handle,["Byte Club",pending.tag],false) or not api.setItemContent(handle,pending.content) or not api.setItemPreview(handle,pending.path.path_join("preview.png")) or not api.setItemVisibility(handle,0):
+	elif pending.tag=="Robot":
+		description = "Complete robot for Byte Club. Subscribe, then sync in Workshop bots to edit a copy or face it in Practice."
+	var prefix = "Byte Club Robot • " if pending.tag=="Robot" else "Byte Club • "
+	if handle==-1 or not api.setItemTitle(handle,prefix+pending.name) or not api.setItemDescription(handle,description) or not api.setItemTags(handle,["Byte Club",pending.tag],false) or not api.setItemContent(handle,pending.content) or not api.setItemPreview(handle,pending.path.path_join("preview.png")) or not api.setItemVisibility(handle,0):
 		finish("Steam rejected item data. Check item %d."%id)
 		return
-	status = "Uploading "+pending.name+"…"
+	set_progress("Uploading "+pending.name+"…")
 	api.submitItemUpdate(handle,"New "+pending.tag+" item")
 
 func updated(result:int,terms:bool,id:int):
@@ -187,6 +288,6 @@ func updated(result:int,terms:bool,id:int):
 func finish(message:String):
 	for path in [pending.content.path_join(pending.file),pending.path.path_join("preview.png"),pending.content,pending.path]:
 		DirAccess.remove_absolute(path)
+	set_progress(message)
 	pending.clear()
-	status = message
 	changed.emit()

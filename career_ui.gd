@@ -158,6 +158,8 @@ func footer():
 		detail = "8 robots   /   Single elimination"
 		if Parts.missing(robot):
 			blocked = "Finish your build"
+		elif g.profile.borrowed(robot):
+			blocked = "Unlock or replace borrowed gear"
 		elif Weight.of(robot,g.career_open)==Weight.OVER:
 			blocked = "Reduce mass or choose Open"
 	g.label(title,275,801,684,44,24,UI.WHITE,g.heavy)

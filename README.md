@@ -48,6 +48,18 @@ Sign in to Steam. In **Design library**, choose **Browse Workshop**, subscribe t
 
 **Publish design…** asks for confirmation before creating a new public Workshop item. Each submission includes a generated blueprint image and a data-only JSON file containing the chassis name, geometry, panel settings, materials, braces and joints. Publication excludes component positions, weapons, utilities, paint, profile and career progress. Workshop imports use bounded data and never load scripts or scenes. Steam may require accepting its Workshop agreement. The current App ID 480 belongs to Spacewar and is shared. Verify publishing and subscriptions with the game's own Workshop-enabled App ID before release.
 
+## Sharing robots on Steam Workshop
+
+Open **Workshop > Workshop bots** or **Practice > Duel > Workshop bots**. Sharing starts off. **Opt in to robot sharing** enables publishing and subscriptions for this garage. Nothing is posted automatically.
+
+- **Publish** — Load a battle-ready robot in the Builder. Under **My robot**, rotate and zoom to frame the preview, then select **Review public post** and **Publish publicly**. Each post creates a new item with the robot name, chassis, mounted parts, tuning, paint, decals, tactics and a rendered image. Other blueprints, career records, unlocks and cash stay private.
+- **Download** — Choose **Subscriptions > Browse Workshop**, subscribe to a Byte Club robot in Steam, then return and choose **Sync**. Select an item to inspect its model, weight class and loadout. Sync reads only validated robot JSON up to 32 KiB. The online limits apply, including 32 weapons, 32 utilities and 64 decals.
+- **Edit a copy** — The game saves your current robot as a blueprint if needed, then opens an independent copy in the Builder. If all six slots are full and your current design is unsaved, free a slot first. Borrowed equipment, tactics and cosmetics work in Practice. Unlock or replace them before entering Career or Online.
+- **Set as rival** — Fight the original design in a Practice duel for a $100 win prize. For a different weight class or an overweight robot, explicitly choose **Rival in Open**. **Change rival** returns to the built-in roster.
+- **Opt out** — Clears the in-game subscription list and selected Workshop opponent. Your local copies remain. Manage subscriptions and published items separately in Steam.
+
+The project uses Steam's shared Spacewar test App ID 480. Public posts may be visible to other Steam users. Test live publishing and subscriptions under the game's own Workshop-enabled App ID before release.
+
 ## Weight classes
 
 Practice, Steam Quick Match and Career automatically weigh the complete robot, including every weapon, utility, battery and pressure system. Changing the build updates the class. Click **Open** beside the automatic class to remove the weight limit, or click the automatic class to switch back. Open still requires a functional robot and enough power. Above 100 kg you must explicitly choose Open or reduce mass.
@@ -394,6 +406,7 @@ In PowerShell, run these commands from the project root. The build script import
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/online.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/career.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/custom.gd
+& 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/bot_workshop.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/custom_ui.gd
 .\build.ps1 -GodotSteam 'D:\GodotSteam'
 ```

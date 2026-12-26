@@ -19,6 +19,8 @@ try {
     if ($LASTEXITCODE) { throw 'Verification failed' }
     & $editor --headless --script tests/tactics.gd
     if ($LASTEXITCODE) { throw 'Tactics verification failed' }
+    & $editor --headless --script tests/bot_workshop.gd
+    if ($LASTEXITCODE) { throw 'Robot Workshop verification failed' }
     & $editor --headless --script tests/career.gd
     if ($LASTEXITCODE) { throw 'Career verification failed' }
     & $editor --headless --script tests/online.gd

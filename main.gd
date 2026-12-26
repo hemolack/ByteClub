@@ -57,6 +57,11 @@ const MENU = 8
 const PRACTICE = 9
 const ROYALE = 10
 const TACTICS = 11
+const BOT_HUB = 12
+const BOT_PRIZE = 100
+var bot_hub = preload("res://bot_workshop.gd").new()
+var community_rival = {}
+var workshop_duel := false
 var tactics = preload("res://tactics_editor.gd").new()
 const Royale = preload("res://royale.gd")
 const RoyaleUI = preload("res://royale_ui.gd")
@@ -123,6 +128,7 @@ func _ready():
 		setup_steam()
 	net.invited.connect(on_invite)
 	profile.load_data()
+	bot_hub.setup(self)
 	muted = profile.muted
 	setup_ui()
 	garage(MENU)
@@ -173,6 +179,9 @@ func open_layout():
 
 func page(n:int):
 	dragging = false
+	if section==BOT_HUB and n!=BOT_HUB:
+		stage.set_build(build)
+		reset_view()
 	if n==MENU:
 		if section in [0,1,2]:
 			menu_selection = 0
@@ -260,6 +269,9 @@ func redraw():
 	decal_board = null
 	wipe()
 	field = null
+	if section==BOT_HUB:
+		bot_hub.draw()
+		return
 	if section==TACTICS:
 		tactics.draw()
 		return
@@ -1090,7 +1102,9 @@ func edit_decal():
 	button("Remove",1206,717,208,47,layer_action.bind("remove"),CARD,RED,17,LINE)
 
 func go_back():
-	if field:
+	if section==BOT_HUB:
+		bot_hub.back()
+	elif field:
 		redraw()
 	elif section==0 and slot:
 		choose("")
@@ -1222,13 +1236,16 @@ func rival_tools(b:Dictionary) -> String:
 	var tools = b.utilities.map(func(m):return names[m.id])
 	return " + ".join(tools) if tools else "No utility"
 
+func tactics_name(b:Dictionary) -> String:
+	return Parts.Tactics.TITLES[b.tactics.tier] if b.has("tactics") else Parts.options.aim[b.aim][0]
+
 func rival_loadout(b:Dictionary) -> String:
 	var weapons = b.weapons.map(func(m):return Parts.options.weapon[m.id][0])
 	var tools = b.utilities.map(func(m):return Parts.options.tool[m.id][0])
 	var equipment = "Weapons   /   "+" + ".join(weapons)
 	if tools:
 		equipment += "\nUtilities   /   "+" + ".join(tools)
-	return equipment+"\nDrive   /   "+Parts.options.drive[b.drive][0]+"\nTactics   /   "+Parts.options.aim[b.aim][0]
+	return equipment+"\nDrive   /   "+Parts.options.drive[b.drive][0]+"\nTactics   /   "+tactics_name(b)
 
 func rivals():
 	heading("Choose rival")
@@ -1277,6 +1294,7 @@ func turn_rivals(delta:int,pages:int):
 	redraw()
 
 func select_rival(i:int):
+	community_rival = {}
 	rival_division = Weight.of(build,skirmish_open)
 	enemy = i
 	page(PRACTICE)
@@ -1312,15 +1330,27 @@ func workshop_footer():
 	panel(0,792,1440,1,LINE)
 	var needed = Parts.missing(build)
 	icon("tool" if needed else "check",41,830,29,GOLD if needed else MINT)
-	label("Build in progress" if needed else "Battle ready",85,820,434,50,22,WHITE,heavy)
+	var status = "Build in progress" if needed else ("Practice only   /   Borrowed gear" if profile.borrowed(build) else "Battle ready")
+	label(status,85,820,487,50,22,WHITE,heavy)
+	button("Workshop bots",692,813,264,66,bot_hub.open,CARD,BLUE,19,LINE).tooltip_text = "Share a robot or download Steam Workshop bots"
 	if not needed:
 		button("Practice",988,813,426,66,page.bind(PRACTICE),GOLD,INK,21)
 	else:
 		fix_build_button(needed)
 
+func workshop_rival() -> bool:
+	return profile.bot_sharing and not community_rival.is_empty()
+
+func can_face(robot:Dictionary) -> bool:
+	return skirmish_open or (Weight.of(build)!=Weight.OVER and Weight.of(build)==Weight.of(robot))
+
+func practice_info() -> Array:
+	return [community_rival.name,BOT_PRIZE,"Workshop"] if workshop_rival() else Parts.RIVALS[enemy]
+
 func practice_panel():
-	var rival = skirmish_rival(enemy)
-	var info = Parts.RIVALS[enemy]
+	var rival = community_rival if workshop_rival() else skirmish_rival(enemy)
+	var info = practice_info()
+	button("Workshop bots",699,105,231,47,bot_hub.open,CARD,BLUE,17,LINE)
 	label("Opponent",990,103,236,48,25,WHITE,heavy)
 	button("Change rival",1230,105,184,44,page.bind(3),CARD,BLUE,17,LINE)
 	var card = panel(990,167,424,243,CARD,8,LINE)
@@ -1333,11 +1363,11 @@ func practice_panel():
 		var division = rival_class(stats.mass)
 		var category = "%s   /   %.2f kg"%[division,stats.mass]
 		var original = Weight.NAMES[Weight.original_class(enemy)]
-		if original!=division:
+		if not workshop_rival() and original!=division:
 			category += "   /   Refit from "+original
 		label(category,1010,217,390,29,16,BLUE,heavy)
 		label(Parts.frame_name(rival)+"   /   "+Parts.weapon_name(rival),1010,250,389,31,18,WHITE).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		label(rival_tools(rival)+"   /   "+Parts.options.aim[rival.aim][0],1010,282,389,30,17,GRAY)
+		label(rival_tools(rival)+"   /   "+tactics_name(rival),1010,282,389,30,17,GRAY).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		panel(1010,322,384,1,LINE)
 		var details = [["Hull","%d HP"%stats.hp],["Armor","%d HP"%(stats.plate_hp*2)],["Damage","%.1f /s"%stats.dps]]
 		for i in details.size():
@@ -1361,10 +1391,10 @@ func practice_footer():
 	button("Workshop",40,820,180,51,page.bind(0),CARD,WHITE,18,LINE)
 	label("LOCAL   /   FREE REPAIRS",255,808,310,31,16,GRAY,mono)
 	var royale = section==ROYALE
-	label("Battle Royale" if royale else Parts.RIVALS[enemy][0],255,836,233,41,23,WHITE,heavy)
+	label("Battle Royale" if royale else practice_info()[0],255,836,233,41,23,WHITE,heavy)
 	label("WIN PRIZE",506,808,148,31,16,GRAY,mono)
 	icon("cash",506,843,25,MINT)
-	label("$%d"%(Royale.PRIZE if royale else Parts.RIVALS[enemy][1]),539,834,159,43,24,MINT,heavy)
+	label("$%d"%(Royale.PRIZE if royale else practice_info()[1]),539,834,159,43,24,MINT,heavy)
 	label("ARENA",748,808,206,31,16,GRAY,mono)
 	if royale:
 		label(Arena.ACID_NAME,748,836,205,41,20,WHITE,heavy)
@@ -1374,6 +1404,8 @@ func practice_footer():
 		button("Back to practice",988,813,426,66,page.bind(PRACTICE),CARD,WHITE,21,LINE)
 	elif needed:
 		fix_build_button(needed)
+	elif not royale and workshop_rival() and not can_face(community_rival):
+		button("Choose Open for this rival",988,813,426,66,set_open.bind(true),GOLD,INK,20)
 	elif Weight.of(build,skirmish_open)==Weight.OVER:
 		label("Reduce mass or choose Open",988,813,426,66,21,RED,heavy,1)
 	else:
@@ -1511,7 +1543,7 @@ func retry_steam():
 	redraw()
 
 func on_invite():
-	if not sim and not net.state and not color_popup and section not in [7,TACTICS]:
+	if not sim and not net.state and not color_popup and section not in [7,TACTICS,BOT_HUB]:
 		online_menu()
 
 func online_menu():
@@ -1547,6 +1579,9 @@ func friend_list(index:=0):
 	redraw()
 
 func begin_online(mode:String,friend:=0,joining:=0):
+	if profile.borrowed(build):
+		online_failed("Unlock or replace borrowed parts and paint first.")
+		return
 	if Parts.missing(build) or not Parts.valid(build,profile.machines,profile.wins,profile.progress):
 		online_failed("Finish equipping your robot first.")
 		return
@@ -1676,20 +1711,23 @@ func career_return():
 func fight(bout_seed:=Match.RANDOM_SEED):
 	if net.state or online_side>=0:
 		return
-	if Parts.missing(build) or not Parts.valid(build,profile.machines,profile.wins,profile.progress):
+	if Parts.missing(build) or not profile.practice_valid(build):
 		return
-	var rival = skirmish_rival(enemy)
+	if workshop_rival() and not can_face(community_rival):
+		return
+	var rival = community_rival.duplicate(true) if workshop_rival() else skirmish_rival(enemy)
 	if not rival.is_empty():
-		start_duel(Match.new(build,rival,arena_id,bout_seed))
+		start_duel(Match.new(build,rival,arena_id,bout_seed),workshop_rival())
 
 func start_royale(bout_seed:=Match.RANDOM_SEED):
 	if net.state or online_side>=0 or career_fight or Parts.missing(build):
 		return
 	var division = Weight.of(build,skirmish_open)
-	if division!=Weight.OVER and Parts.valid(build,profile.machines,profile.wins,profile.progress):
+	if division!=Weight.OVER and profile.practice_valid(build):
 		start_duel(Royale.new(build,division,bout_seed))
 
-func start_duel(duel):
+func start_duel(duel,shared:=false):
+	workshop_duel = shared
 	clear_intro()
 	recorded = false
 	prizes.clear()
@@ -2029,6 +2067,8 @@ func finish():
 			return
 	elif sim is Royale:
 		profile.award(sim.result,Royale.PRIZE)
+	elif workshop_duel:
+		profile.award(sim.result,BOT_PRIZE)
 	elif online_side<0:
 		profile.reward(sim.result,enemy)
 	recorded = true
@@ -2085,7 +2125,7 @@ func report():
 		label(online_note if online_note else online_info,431,477,578,39,19,GOLD,heavy,1)
 		button("Online menu",450,562,214,62,online_return,CARD,WHITE,19)
 	else:
-		var payout = career_prize if career_fight else Parts.RIVALS[enemy][1]
+		var payout = career_prize if career_fight else (BOT_PRIZE if workshop_duel else Parts.RIVALS[enemy][1])
 		var msg = "+$%d    /    Balance $%d"%[payout,profile.cash] if sim.result==0 else "No prize    /    Balance $%d"%profile.cash
 		label(msg if saved else "Could not save match result",431,477,578,39,23,GOLD,heavy,1)
 		if career_fight and prizes.is_empty():

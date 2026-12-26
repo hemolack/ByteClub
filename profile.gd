@@ -12,6 +12,7 @@ var losses := 0
 var designs := []
 var blueprints := []
 var programs := {}
+var bot_sharing := false
 var muted := false
 const DEFAULT_PATH = "user://garage.cfg"
 var path := DEFAULT_PATH
@@ -48,9 +49,10 @@ func load_data():
 			var key = "league%d"%league
 			if counters.get(key) is int and counters[key] in [1,2,3]:
 				progress[key] = counters[key]
+	bot_sharing = file.get_value("garage","bot_sharing",false) == true
 	var saved = file.get_value("garage","build",{})
 	if saved is Dictionary:
-		var migrated = Parts.migrate(saved,machines,wins,progress)
+		var migrated = load_build(saved)
 		if not migrated.is_empty():
 			build = migrated
 	var shapes = file.get_value("garage","designs",[])
@@ -70,7 +72,7 @@ func load_data():
 	if plans is Array:
 		for plan in plans:
 			if plan is Dictionary and blueprints.size()<6:
-				var migrated = Parts.migrate(plan,machines,wins,progress)
+				var migrated = load_build(plan)
 				if not migrated.is_empty():
 					blueprints.append(migrated)
 	var restored = Career.new()
@@ -84,9 +86,24 @@ func load_data():
 			credit_rounds(career.league,r)
 	muted = file.get_value("garage","muted",false) == true
 
+# A Workshop copy can retain borrowed gear for local practice. Normal
+# equipment and paint unlocks still govern fabrication, Career and Online.
+func load_build(robot:Dictionary) -> Dictionary:
+	if robot.get("workshop_copy")==true:
+		return robot if practice_valid(robot) else {}
+	return Parts.migrate(robot,machines,wins,progress)
+
+func practice_valid(robot:Dictionary) -> bool:
+	if robot.get("workshop_copy")==true:
+		return Parts.valid(robot,range(Parts.SHOPS.size()),0,{},false)
+	return Parts.valid(robot,machines,wins,progress)
+
+func borrowed(robot:Dictionary) -> bool:
+	return robot.get("workshop_copy")==true and not Parts.valid(robot,machines,wins,progress)
+
 func save() -> bool:
 	var file = ConfigFile.new()
-	for key in ["build","machines","cash","wins","losses","blueprints","programs","designs","muted","progress"]:
+	for key in ["build","machines","cash","wins","losses","blueprints","programs","designs","bot_sharing","muted","progress"]:
 		file.set_value("garage",key,get(key))
 	file.set_value("career","circuit",career.data())
 	return file.save(path) == OK
