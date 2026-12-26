@@ -87,6 +87,37 @@ func mount_utility(rig,arm,m,paint,b:Dictionary):
 				ring(arm,Vector3(0,0.04+k*0.11,0),0.26,0.038,"36dafb",1.5)
 		Parts.TORCH:
 			burner(arm,Vector3(0,0,0.44))
+		Parts.Tool.RIGHT_ARM:
+			var elbow = pivot(arm,Vector3(0,0.13,0))
+			rig.set_meta("actuator",elbow)
+			cyl(arm,elbow.position,0.18,0.56,EDGE,X)
+			for side in [-1,1]:
+				cyl(arm,elbow.position+Vector3.RIGHT*side*0.3,0.115,0.08,paint,X)
+				box(elbow,Vector3(side*0.16,0,0.61),Vector3(0.11,0.13,1.22),paint)
+				box(elbow,Vector3(side*0.16,0.07,0.6),Vector3(0.07,0.02,0.78),STEEL)
+			var roller = pivot(elbow,Vector3(0,0,1.22))
+			cyl(roller,Vector3.ZERO,0.115,0.57,RUBBER,X)
+			cyl(roller,Vector3.ZERO,0.064,0.61,STEEL,X)
+			rig.set_meta("foot",roller)
+		Parts.Tool.POPPER,Parts.Tool.JACK:
+			var jack = m.id==Parts.Tool.JACK
+			var radius = 0.22 if jack else 0.16
+			cyl(arm,Vector3(0,0.14,0),radius,0.34,EDGE)
+			for y in [0.04,0.26]:
+				cyl(arm,Vector3(0,y,0),radius+0.02,0.07,paint)
+			var rod = pivot(arm,Vector3(0,0.30,0))
+			cyl(rod,Vector3(0,0.5,0),radius*0.56,1,STEEL)
+			rod.scale.y = 0.06
+			rig.set_meta("actuator",rod)
+			var foot = pivot(arm,Vector3(0,0.36,0))
+			if jack:
+				box(foot,Vector3.ZERO,Vector3(0.55,0.09,0.38),paint)
+				for x in [-0.18,0.0,0.18]:
+					box(foot,Vector3(x,0.06,0),Vector3(0.105,0.045,0.36),RUBBER)
+			else:
+				cyl(foot,Vector3.ZERO,0.24,0.09,paint)
+				cyl(foot,Vector3(0,0.055,0),0.2,0.04,RUBBER)
+			rig.set_meta("foot",foot)
 
 func systems(bot,hull,b):
 	var height = 1.47 if b.frame!=F.SHELL else 1.83

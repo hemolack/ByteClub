@@ -78,6 +78,7 @@ func run():
 	verify_components()
 	verify_livery()
 	verify_utilities()
+	verify_righting()
 	verify_systems()
 	var stock = Parts.starter()
 	check(Parts.valid(stock,[0]),"Starter parts should be available")
@@ -374,6 +375,8 @@ func verify_combat():
 		var expected = range(Parts.options[key].size())
 		if key=="weapon":
 			expected.erase(W.EMPTY_MOUNT)
+		elif key=="tool":
+			expected.erase(Parts.Tool.NONE)
 		check(ids==expected,"Every %s appears once"%key)
 	var assembly = Parts.starter()
 	assembly.weapons.clear()
@@ -612,6 +615,12 @@ func verify_editor(scene):
 	check(scene.slot=="tool","Open utilities editor")
 	await click(1333,205)
 	check(scene.slot=="gadgets","Open utility catalog")
+	await click(1312,252)
+	check(scene.family==1,"Open self-righting tab")
+	await click(1112,312)
+	check(scene.slot=="tool" and scene.build.utilities.back().id==Parts.Tool.RIGHT_ARM,"Fit electric arm")
+	await click(1049,736)
+	await click(1333,205)
 	await click(1122,685)
 	check(scene.build.utilities.size()==2 and scene.build.utilities.back().id==Parts.TORCH,"Fit second utility")
 	await drag_mount(1,Vector2(1270,355),Vector2(1202,509))
@@ -721,6 +730,85 @@ func verify_motion():
 	moving.bots[1].pos=Vector2(2.3,0)
 	moving.step()
 	check(moving.events.is_empty(),"No rotor contact beyond tooth radius")
+
+func verify_righting():
+	const Wire = preload("res://match_wire.gd")
+	const T = Parts.Tool
+	for id in [T.RIGHT_ARM,T.POPPER,T.JACK]:
+		var build = Parts.starter()
+		build.utilities.clear()
+		Parts.add_tool(build,id)
+		check(Parts.stats(build).ready==(id==T.RIGHT_ARM),"Pressure required for "+Parts.options.tool[id][0])
+		Parts.provision(build)
+		var sim = fixed_match(build,Parts.starter())
+		var b = sim.bots[0]
+		check(b.demand==b.s.draw and b.tools[0].working,"Utility load matches live bus")
+		check(Wire.blueprint(build)==build,"Recovery device survives blueprint exchange")
+		check(sim.utility(0,b,sim.bots[1],0).is_empty(),"Righting device never targets opponents")
+		Match.Motion.launch(b,7.6,true)
+		for n in 60:
+			if b.inverted:
+				break
+			sim.tick(b)
+		check(b.inverted and b.down==3 and sim.disabled(b),"Righting waits for overturned landing")
+		for n in 12:
+			sim.tick(b)
+		var guest = fixed_match(build,Parts.starter()).bots[0]
+		var row = Wire.snapshot(sim).bots[0]
+		check(Wire.correct(guest,row) and guest.right_tool==0 and guest.righting==b.righting and guest.righting>0,"Replicate partial stroke")
+		row[Wire.VECTORS.size()*2+Wire.VALUES.find("right_tool")] = 22
+		check(not Wire.correct(guest,row),"Reject invalid recovery index")
+		for n in 168:
+			if b.down<=0:
+				break
+			sim.tick(b)
+		check(not b.inverted and not sim.disabled(b) and b.tools[0].cool>0,"Recover before count with cooldown")
+		b.inverted = true
+		b.down = 3.0
+		for n in 180:
+			sim.tick(b)
+		check(b.out=="Unable to self-right","Repeat flip during recharge loses")
+		var lifter = contact(W.LIFT).bots[0].build
+		var duel = fixed_match(lifter,build)
+		duel.bots[0].pos = Vector2(-1.8,0)
+		duel.bots[1].pos = Vector2(1.8,0)
+		duel.bots[1].arms[0].cool = 8.0
+		var deployed = false
+		for tick in 210:
+			duel.step()
+			deployed = deployed or duel.bots[1].righting>0
+			if deployed and not duel.bots[1].inverted:
+				break
+		check(deployed and not duel.disabled(duel.bots[1]),"Return to combat after a lifter attack")
+		var fault = fixed_match(build,Parts.starter()).bots[0]
+		var supply = fault.packs if id==T.RIGHT_ARM else (fault.air_units if id==T.POPPER else fault.hyd_units)
+		Components.damage(fault,supply[0],100,{})
+		fault.inverted = true
+		fault.down = 3.0
+		sim.tick(fault)
+		check(not fault.tools[0].working and fault.righting==0,"Fault prevents righting")
+	var dual = Parts.starter()
+	dual.utilities = [Parts.mount(T.RIGHT_ARM,50,0),Parts.mount(T.POPPER,-50,0)]
+	Parts.provision(dual)
+	var sim = fixed_match(dual,Parts.starter())
+	var bot = sim.bots[0]
+	bot.inverted = true
+	bot.down = 3.0
+	for n in 15:
+		sim.tick(bot)
+	check(bot.right_tool==0,"First available device deploys")
+	Components.damage(bot,bot.tools[0],100,{})
+	sim.tick(bot)
+	check(bot.right_tool==1 and bot.righting<0.05 and bot.down<2.8,"Backup starts fresh within the original count")
+	for n in 55:
+		sim.tick(bot)
+	check(not bot.inverted and bot.tools[1].cool>0,"Backup completes recovery")
+	Parts.fit(dual,"frame",F.INVERTIBLE)
+	bot = fixed_match(dual,Parts.starter()).bots[0]
+	Match.Motion.launch(bot,6,true)
+	for n in 55:
+		sim.tick(bot)
+	check(bot.inverted and bot.down==0 and bot.right_tool<0 and bot.tools[0].cool==0,"Invertible drive saves actuators")
 
 func verify_utilities():
 	var legacy=Parts.starter()

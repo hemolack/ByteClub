@@ -501,7 +501,7 @@ func choices():
 		var groups = Parts.GROUPS[key]
 		if key=="frame":
 			groups = groups+[["My chassis",[]]]
-		var cols = 3
+		var cols = 2 if key=="tool" else 3
 		var width = 432.0/cols
 		for n in groups.size():
 			button(groups[n][0],990+n%cols*width,235+int(float(n)/cols)*40,width-8,34,select_family.bind(n),GOLD if n==family else CARD,INK if n==family else WHITE,15)
@@ -509,7 +509,7 @@ func choices():
 			saved_chassis()
 			return
 		ids = groups[family][1]
-		start = 279 if slot=="frame" else 320
+		start = 279 if key in ["frame","tool"] else 320
 	var spacing = mini(104,int((780-start)/float(ids.size())))
 	for row in ids.size():
 		var i = ids[row]
@@ -527,14 +527,20 @@ func choices():
 		var s = Parts.stats(alt)
 		button("",990,y,424,spacing-5,page.bind(1) if locked else equip.bind(key,i),CARD,WHITE,18,GOLD if active else LINE)
 		label(entry[0],1006,y+4,358,32,19,GOLD if active else WHITE,heavy)
-		label(entry[2],1006,y+33,398,26,15,GRAY)
+		var detail = entry[2]
+		if key=="tool" and i in Parts.RIGHTERS:
+			# Show the mass with the minimum pressure modules needed for this build.
+			var kg = s.mass+maxi(0,ceili(float(s.air)/Parts.AIR_CAP)-alt.air)*Parts.AIR_KG
+			kg += maxi(0,ceili(float(s.hydraulics)/Parts.HYD_CAP)-alt.hydraulics)*Parts.HYD_KG
+			detail = "%.2f s at %.1f kg   /   %d s recharge"%[Parts.righting_time(i,kg),kg,Parts.RIGHTERS[i].reset]
+		label(detail,1006,y+33,398,26,15,GRAY)
 		var change = "%+.1f kg   %+d HP   %+.1f DPS   %+.1f s"%[s.mass-current.mass,s.hp-current.hp,s.dps-current.dps,s.runtime-current.runtime]
 		if key=="weapon":
 			change = "%d kg   /   %s"%[entry[3],Parts.requirements(i,build.output)]
 			if Parts.integrated(i):
 				change = "Fits matching frame   /   "+Parts.requirements(i,build.output)
 		elif key=="tool":
-			change = "%d kg   /   %d W main"%[entry[3],Parts.TOOL_WATTS[i]]
+			change = Parts.tool_rating(i)
 		elif key=="power":
 			change = "%d kg   /   %d W   /   %d HP"%[entry[3],Parts.OUTPUT[i],Match.Components.SOURCE_HP[i]]
 		elif build.frame in Parts.BODY and alt.frame not in Parts.BODY and not active:
@@ -544,6 +550,14 @@ func choices():
 			label("Equipped",1290,y+4,108,32,16,GOLD,heavy,2)
 		else:
 			icon("lock" if locked else "right",1375,y+11,18,GRAY)
+
+	if key=="tool" and family==1:
+		panel(990,602,424,162,CARD,6,LINE)
+		label("AUTO RECOVERY",1006,610,390,28,16,GOLD,mono)
+		label("Starts when upside down. Beat the 3 s count.",1006,639,396,25,15,WHITE)
+		label("More weight or less power slows recovery.",1006,665,396,25,15,GRAY)
+		label("Fit air or hydraulics under Power systems.",1006,691,396,25,15,GRAY)
+		label("Mount a backup for repeat flips.",1006,717,396,25,15,GRAY)
 
 func preview_material(index:int):
 	material_preview = -1 if index==build[slot] else index
@@ -1183,7 +1197,7 @@ func rival_class(mass:float) -> String:
 	return Weight.NAMES[Weight.OPEN if division==Weight.OVER else division]
 
 func rival_tools(b:Dictionary) -> String:
-	var names = ["","Flipper","Net","Cage","EMP","Torch"]
+	var names = ["","Flipper","Net","Cage","EMP","Torch","Righting arm","Popper","Jack"]
 	var tools = b.utilities.map(func(m):return names[m.id])
 	return " + ".join(tools) if tools else "No utility"
 
@@ -1800,7 +1814,7 @@ func update_hud():
 		if b.flip > 0:
 			status = "AIRBORNE"
 		elif b.down>0:
-			status = "OVERTURNED   %.1f"%b.down
+			status = "RIGHTING  %d%%"%int(b.righting*100) if b.righting>0 else "OVERTURNED   %.1f"%b.down
 		elif b.held>0:
 			status = "PINNED"
 		elif b.inverted:
@@ -1909,6 +1923,10 @@ func diagnostics():
 			var status = "Working" if part.working else part.fault
 			if part.kind=="source" and part.working:
 				status = "%d W"%roundi(part.watts)
+			elif part.kind=="utility" and part.id in Parts.RIGHTERS and part.working:
+				status = "Ready" if part.cool<=0 else "Reset %.1f s"%part.cool
+				if b.right_tool>=0 and is_same(b.tools[b.right_tool],part):
+					status = "Righting %d%%"%int(b.righting*100)
 			if part.get("burn",0)>0:
 				status = "On fire" if part.working else "Fire / offline"
 			label(status,x+498,y,146,42,16,RED if not part.working or part.get("burn",0)>0 else health_color,mono,2)
@@ -2166,8 +2184,12 @@ func mount_panel():
 	icon_button("right",1370,249,38,46,change_arm.bind(selected_arm+1),"Next mount")
 	label("%d / %d    %s"%[selected_arm+1,count,Parts.options[slot][m.id][0]],1036,241,333,34,18,WHITE,heavy,1)
 	var rating:String
+	var recovery_time = 0.0
 	if utility:
-		rating = "%d kg   /   %d W main"%[Parts.options.tool[m.id][3],Parts.TOOL_WATTS[m.id]]
+		rating = Parts.tool_rating(m.id)
+		if m.id in Parts.RIGHTERS:
+			recovery_time = Parts.righting_time(m.id,Parts.stats(build).mass)
+			rating += " / %.2f s"%recovery_time
 	else:
 		rating = Parts.requirements(m.id,build.output)
 		var arm = Parts.stats(build).arms[selected_arm]
@@ -2201,7 +2223,10 @@ func mount_panel():
 			label("%d°"%m[key],x+44,618,118,42,21,WHITE,heavy,1)
 			icon_button("plus",x+164,620,42,39,turn_arm.bind(key,step),"Increase")
 		var shared = (build.weapons+build.utilities).any(func(other): return not is_same(m,other) and not Parts.integrated(other.id) and absf(m.x-other.x)<28 and absf(m.z-other.z)<28)
-		label("Nearby mounts may overlap" if shared else "Front 0°    /    Right 90°    /    Rear 180°",990,670,424,31,16,GOLD if shared else GRAY,regular,1)
+		if recovery_time>3.0:
+			label("Too heavy to recover within 3 seconds",990,670,424,31,16,RED,regular,1)
+		else:
+			label("Nearby mounts may overlap" if shared else "Front 0°    /    Right 90°    /    Rear 180°",990,670,424,31,16,GOLD if shared else GRAY,regular,1)
 	button("Remove",990,716,156,48,remove_arm,CARD,RED,17,LINE)
 	button("Power systems",1156,716,258,48,choose.bind("power"),CARD,WHITE,17,LINE)
 

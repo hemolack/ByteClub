@@ -143,7 +143,7 @@ static func refresh(b:Dictionary):
 			air += Parts.AIR_CAP
 		elif part.kind=="hydraulic":
 			hydraulic += Parts.HYD_CAP
-		elif part.kind=="weapon":
+		elif part.kind in ["weapon","utility"]:
 			var load_watts:Vector3i = part.load_watts
 			if load_watts.y>air:
 				fault = "No air"
@@ -154,8 +154,6 @@ static func refresh(b:Dictionary):
 				hydraulic -= load_watts.z
 				demand += load_watts.x
 				pump_load += load_watts.z
-		elif part.kind=="utility":
-			demand += Parts.TOOL_WATTS[part.id]
 		part.fault = fault
 		part.working = fault.is_empty()
 		if not part.working:

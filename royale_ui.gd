@@ -84,6 +84,8 @@ func refresh(g):
 		summary.text = "YOU   /   #%d   ·   %s     /     Spectating"%[player.place,player.out]
 	else:
 		var state = "On fire" if player.fire>0 else ("Entangled" if player.net>0 else ("Overturned" if player.down>0 else "%d offline"%player.offline))
+		if player.righting>0:
+			state = "Righting %d%%"%int(player.righting*100)
 		summary.text = "YOU   /   %d HP   ·   %.1f s power   ·   %s"%[ceili(player.hp),player.battery,state]
 
 static func report(g):

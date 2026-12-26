@@ -12,9 +12,17 @@ const HORIZONTAL = [Weapon.TWIN,Weapon.UNDER,Weapon.MID,Weapon.OVER,Weapon.PLATT
 const LAUNCHERS = [Weapon.AIR,Weapon.HYDRAULIC,Weapon.LIFT]
 const OVERHEAD = [Weapon.HAMMER,Weapon.AXE,Weapon.HAMMER_SAW]
 const GRAPPLES = [Weapon.CRUSH,Weapon.GRAB,Weapon.CLAMP]
-enum Tool { NONE, FLIP, NET, CAGE, EMP, TORCH }
+enum Tool { NONE, FLIP, NET, CAGE, EMP, TORCH, RIGHT_ARM, POPPER, JACK }
 const TORCH = Tool.TORCH
-const TOOL_WATTS = [0,240,120,0,380,290]
+# Rated loads use the same main / air / hydraulic buses as weapons.
+const TOOL_LOAD = [Vector3i.ZERO,Vector3i(240,0,0),Vector3i(120,0,0),Vector3i.ZERO,
+	Vector3i(380,0,0),Vector3i(290,0,0),Vector3i(220,0,0),Vector3i(0,900,0),Vector3i(0,0,1000)]
+# Stroke time at rated mass, mass in kg and recharge after landing.
+const RIGHTERS = {
+	Tool.RIGHT_ARM: {"seconds":1.5,"kg":35.0,"reset":4.0},
+	Tool.POPPER: {"seconds":0.65,"kg":45.0,"reset":7.0},
+	Tool.JACK: {"seconds":1.1,"kg":100.0,"reset":5.0}
+}
 const METERS = 0.33
 const DEFAULT = {
 	"name":"Rivet", "frame":0, "base":0, "armor":0, "power":0, "drive":0, "weapons":[{"id":0,"x":0,"z":100,"yaw":0,"pitch":0}], "utilities":[{"id":1,"x":-65,"z":100,"yaw":0,"pitch":0}],
@@ -25,8 +33,8 @@ const STRIPES = ["202834","e5e9ef","ff701a","33e1de","adfa53"]
 const SHOPS = [
 	["Hand tools",0,"Plywood, basic drives and steel cutting tools"],
 	["3D printer",180,"ABS, net launcher, omni wheels, eggbeater, midcutter disk and clamper"],
-	["CNC mill",430,"Aluminum, lithium, twin blade, overhead bar, hammer-saw, shell and ring"],
-	["Welding rig",750,"Steel, tracks, both flamethrowers, hydraulic flipper and crusher"],
+	["CNC mill",430,"Aluminum, lithium, twin blade, overhead bar, hammer-saw, shell, ring and popper"],
+	["Welding rig",750,"Steel, tracks, both flamethrowers, hydraulic flipper, crusher and jack"],
 	["Composite oven",1200,"Carbon fiber, supercapacitor and EMP"]
 ]
 const SLOTS = {"frame":"Chassis frame","base":"Frame material","armor":"Armor plates",
@@ -91,13 +99,18 @@ static var options = {
 		["None",0,"Save weight and power.",0],
 		["Flipper",0,"Launch and briefly disable nearby rivals.",3],
 		["Net launcher",1,"Cut traction by 88% and steering by 72% for 2.7 s.",2],
-		["Roll cage",0,"Self-rights after flips. Absorbs 12% of damage.",5],
+		["Roll cage",0,"Passive flip protection. Takes 12% less damage.",5],
 		["EMP pulse",4,"Stun nearby electronics and drain power.",4],
-		["Auxiliary flamethrower",3,"Automatic bursts. Extra heat on held targets.",3]],
+		["Auxiliary flamethrower",3,"Automatic bursts. Extra heat on held targets.",3],
+		["Electric righting arm",0,"Motorized arm. Best for lighter robots.",3],
+		["Pneumatic popper",2,"Fast air burst with a long recharge.",2],
+		["Hydraulic jack",3,"High torque for heavy robots.",5]],
 	"aim":[["Rush",0,"Charge head-on and keep pressure on."],["Flank",0,"Circle for a side or rear hit."],["Skirmish",0,"Back off while recharging between attacks."]]
 }
 # Ordered groups double as pages in the parts picker.
 const GROUPS = {
+	"tool":[["Gadgets",[Tool.FLIP,Tool.NET,Tool.CAGE,Tool.EMP,Tool.TORCH]],
+		["Self-righting",[Tool.RIGHT_ARM,Tool.POPPER,Tool.JACK]]],
 	"frame":[["Basic frames",[Frame.BOX,Frame.SPRINT,Frame.BULWARK,Frame.WEDGE]],
 		["Specialized",[Frame.INVERTIBLE,Frame.SHELL,Frame.RING,Frame.JOINT]]],
 	"weapon":[["Vertical",[Weapon.SAW,Weapon.DISK,Weapon.DRUM,Weapon.EGG]],
@@ -130,7 +143,7 @@ const RIVALS = [
 	["Hatchet",185,"Club",{"frame":Frame.JOINT,"weapon":Weapon.AXE,"tool":Tool.NET,"base":4,"armor":2,"drive":2,"power":2,"aim":1,"paint":6,"trim":2}],
 	["Gyro",245,"Regional",{"frame":Frame.INVERTIBLE,"weapon":Weapon.DISK,"tool":Tool.FLIP,"armor":4,"base":4,"drive":1,"power":2,"motor":4,"paint":3,"trim":3}],
 	# Middle
-	["Bouncer",130,"Rookie",{"frame":Frame.BOX,"weapon":Weapon.MID,"tool":Tool.CAGE,"armor":1,"thickness":3,"motor":2,"paint":2,"trim":1}],
+	["Bouncer",130,"Rookie",{"frame":Frame.BOX,"weapon":Weapon.MID,"tool":Tool.RIGHT_ARM,"armor":1,"thickness":3,"motor":2,"paint":2,"trim":1}],
 	["Overhang",155,"Club",{"frame":Frame.SPRINT,"weapon":Weapon.OVER,"tool":Tool.NET,"armor":2,"base":2,"aim":1,"paint":7,"trim":3}],
 	["Mantis",190,"Club",{"frame":Frame.JOINT,"weapon":Weapon.HAMMER_SAW,"tool":Tool.CAGE,"armor":2,"power":2,"drive":2,"aim":2,"paint":5,"trim":2}],
 	["Sidewinder",210,"Regional",{"frame":Frame.INVERTIBLE,"weapon":[[Weapon.PLATTER,100,0,90],[Weapon.SAW,-100,0,270]],"tool":Tool.EMP,"armor":1,"power":2,"drive":2,"aim":1,"paint":6,"trim":3}],
@@ -140,7 +153,7 @@ const RIVALS = [
 	# Cruiser
 	["Tow Truck",140,"Rookie",{"frame":Frame.BULWARK,"weapon":Weapon.LIFT,"tool":Tool.CAGE,"base":2,"armor":2,"power":1,"drive":3,"motor":2,"paint":0,"trim":0}],
 	["Cold Snap",200,"Club",{"frame":Frame.BOX,"weapon":Weapon.CRUSH,"tool":Tool.EMP,"armor":2,"power":2,"drive":3,"thickness":3,"paint":4,"trim":3}],
-	["Kickback",235,"Regional",{"frame":Frame.WEDGE,"weapon":[[Weapon.AIR],[Weapon.UNDER,0,-100,180]],"tool":Tool.CAGE,"armor":2,"power":5,"drive":0,"aim":2,"paint":3,"trim":2}],
+	["Kickback",235,"Regional",{"frame":Frame.WEDGE,"weapon":[[Weapon.AIR],[Weapon.UNDER,0,-100,180]],"tool":Tool.POPPER,"armor":2,"power":5,"drive":0,"aim":2,"paint":3,"trim":2}],
 	["Crossfire",270,"Regional",{"frame":Frame.INVERTIBLE,"weapon":[[Weapon.FLAME,-74,100,15],[Weapon.FLAME,74,100,345]],"tool":[[Tool.FLIP,0,100],[Tool.NET,0,-100,180]],"base":2,"armor":2,"power":5,"aim":2,"paint":1,"trim":0}],
 	["Flywheel",300,"Regional",{"frame":Frame.RING,"weapon":Weapon.RING,"tool":Tool.NONE,"armor":3,"power":5,"thickness":3,"drive":1,"aim":1,"paint":2,"trim":4}],
 	["Sundial",345,"Pro",{"frame":Frame.SHELL,"weapon":Weapon.SHELL,"tool":Tool.EMP,"armor":2,"base":2,"power":2,"drive":3,"thickness":4,"motor":4,"paint":7,"trim":1}],
@@ -150,7 +163,7 @@ const RIVALS = [
 	["Roadblock",165,"Rookie",{"frame":Frame.BULWARK,"weapon":Weapon.HAMMER,"tool":Tool.CAGE,"armor":3,"base":2,"power":1,"drive":3,"thickness":3,"motor":2,"paint":2,"trim":2}],
 	["Tugboat",210,"Club",{"frame":Frame.WEDGE,"weapon":Weapon.GRAB,"tool":[[Tool.FLIP,-70,100],[Tool.CAGE,0,0]],"armor":3,"base":3,"power":5,"drive":3,"thickness":3,"paint":4,"trim":2}],
 	["Sawtooth",245,"Regional",{"frame":Frame.JOINT,"weapon":[[Weapon.SAW,-66,100],[Weapon.SAW,66,100]],"tool":Tool.NET,"armor":3,"base":3,"power":5,"drive":0,"thickness":4,"aim":1,"paint":1,"trim":3}],
-	["Bedrock",280,"Regional",{"frame":Frame.BOX,"weapon":Weapon.HYDRAULIC,"tool":Tool.CAGE,"armor":3,"base":2,"power":5,"drive":3,"thickness":3,"paint":3,"trim":0}],
+	["Bedrock",280,"Regional",{"frame":Frame.BOX,"weapon":Weapon.HYDRAULIC,"tool":Tool.JACK,"armor":3,"base":2,"power":5,"drive":3,"thickness":3,"paint":3,"trim":0}],
 	["Backdraft",315,"Pro",{"frame":Frame.INVERTIBLE,"weapon":[[Weapon.MID],[Weapon.FLAME,0,-100,180]],"tool":Tool.EMP,"armor":3,"base":3,"power":5,"thickness":4,"aim":2,"paint":6,"trim":2}],
 	["Night Shift",335,"Pro",{"frame":Frame.SHELL,"weapon":Weapon.SHELL,"tool":Tool.NONE,"armor":3,"base":3,"power":5,"drive":3,"thickness":4,"paint":6,"trim":4}],
 	["Turnstile",360,"Pro",{"frame":Frame.RING,"weapon":Weapon.RING,"tool":Tool.EMP,"armor":3,"base":3,"power":2,"thickness":5,"drive":0,"motor":4,"paint":5,"trim":0}],
@@ -231,7 +244,12 @@ static func add_weapon(b:Dictionary,id:int) -> int:
 	return add_mount(b,id,b.weapons)
 
 static func add_tool(b:Dictionary,id:int) -> int:
-	if id==3:
+	if id in RIGHTERS:
+		for x in [50,-50,0,75,-75]:
+			if not (b.weapons+b.utilities).any(func(m): return m.x==x and m.z==0):
+				b.utilities.append(mount(id,x,0))
+				return b.utilities.size()-1
+	if id==Tool.CAGE:
 		b.utilities.append(mount(id,0,0))
 		return b.utilities.size()-1
 	return add_mount(b,id,b.utilities)
@@ -317,6 +335,8 @@ static func migrate(saved:Dictionary,machines:Array,wins:=0,progress:Dictionary=
 static func legacy_tool(id:int) -> Array:
 	if id==0:
 		return []
+	if id in RIGHTERS:
+		return [mount(id,50,0)]
 	return [mount(id,0,0) if id in [3,4] else mount(id,-65)]
 
 static func rival(i:int) -> Dictionary:
@@ -430,7 +450,19 @@ static func demand(id:int,output:int) -> Vector3i:
 	return Vector3i(roundi(load_spec[0]*scale),roundi(load_spec[1]*scale),roundi(load_spec[2]*scale))
 
 static func requirements(id:int,output:int) -> String:
-	var watts = demand(id,output)
+	return load_text(demand(id,output))
+
+# A heavier chassis takes more work to roll past its balance point.
+static func righting_time(id:int,mass:float) -> float:
+	var spec = RIGHTERS[id]
+	return spec.seconds*maxf(0.8,0.5+0.5*mass/spec.kg)
+
+static func tool_rating(id:int) -> String:
+	return "%d kg   /   %s"%[options.tool[id][3],load_text(TOOL_LOAD[id])]
+
+static func load_text(watts:Vector3i) -> String:
+	if watts==Vector3i.ZERO:
+		return "Passive"
 	var parts = PackedStringArray()
 	if watts.x:
 		parts.append("%d W main"%watts.x)
@@ -449,14 +481,18 @@ static func stats(b:Dictionary) -> Dictionary:
 	var systems:float = p[3]*b.sources+AIR_KG*b.air+HYD_KG*b.hydraulics
 	var mass:float = f[6]+base[3]*1.6+a[3]*b.thickness*0.7+systems+d[3]
 	var tools = []
-	var tool_load = 0
+	var total = Vector3i.ZERO
 	var cage = false
 	for m in b.utilities:
 		mass += options.tool[m.id][3]
-		tool_load += TOOL_WATTS[m.id]
-		cage = cage or m.id==3
-		tools.append({"id":m.id,"mount":m,"cool":0.0,"interval":0.77 if m.id==TORCH else 6.0})
-	var total = Vector3i.ZERO
+		total += TOOL_LOAD[m.id]
+		cage = cage or m.id==Tool.CAGE
+		var interval = 0.77 if m.id==TORCH else 6.0
+		if m.id in RIGHTERS:
+			interval = RIGHTERS[m.id].reset
+		tools.append({"id":m.id,"mount":m,"cool":0.0,"interval":interval,"load_watts":TOOL_LOAD[m.id]})
+	var tool_load = total.x
+	total.x = 0
 	var dps := 0.0
 	var arms = []
 	for m in b.weapons:

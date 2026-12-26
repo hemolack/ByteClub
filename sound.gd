@@ -17,7 +17,8 @@ const STRIKES = {
 	W.HYDRAULIC:["pump",-4,0.86], W.LIFT:["lift",-6,1.0], W.HAMMER_SAW:["saw",-5,0.86],
 	W.CRUSH:["crush",-4,0.93], W.GRAB:["clamp",-5,0.83], W.CLAMP:["clamp",-5,1.15]
 }
-const TOOLS = {1:["flip",-6,1.16],2:["cast",-6,1.0],4:["emp",-6,1.0],Parts.TORCH:["torch",-9,1.19]}
+const TOOLS = {1:["flip",-6,1.16],2:["cast",-6,1.0],4:["emp",-6,1.0],Parts.TORCH:["torch",-9,1.19],
+	Parts.Tool.RIGHT_ARM:["lift",-6,0.9],Parts.Tool.POPPER:["flip",-5,1.1],Parts.Tool.JACK:["pump",-5,0.84]}
 const MENU = {"click":-10,"toggle":-11,"fit":-8,"remove":-9,"spray":-12,
 	"save":-10,"buy":-8,"start":-8,"win":-8,"loss":-9}
 var bank := {}
@@ -202,6 +203,9 @@ func tick(sim):
 		var x:float = pan_offset(contact[1])
 		var level = clampf(contact[2]-10,-8,1)
 		match contact[0]:
+			"right":
+				var sample = TOOLS[contact[2]]
+				one_shot(sample[0],sample[1],sample[2],x)
 			"acid": one_shot("ignite",-5,0.78,x)
 			"exit": one_shot("ko",-6,1.0,x)
 			"land": one_shot("land",-5+level,0.94,x)

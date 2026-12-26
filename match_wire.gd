@@ -69,7 +69,7 @@ static func blueprint(data) -> Dictionary:
 # at a time, including the actual damage and motion at the end of the block.
 const VECTORS = ["pos","velocity","pitch_roll","rock_rate"]
 const VALUES = ["angle","yaw_rate","height","vz","flip","phase","turn_progress","heat",
-	"hp","battery","hit","held","stun","slip","down","net","fire","rail","cutter","thermal_recovery","mass"]
+	"hp","battery","hit","held","stun","slip","down","net","fire","rail","cutter","thermal_recovery","mass","righting","right_tool"]
 const FLAGS = ["inverted","turn_over","grabbing"]
 
 static func snapshot(sim) -> Dictionary:
@@ -131,6 +131,14 @@ static func correct(b:Dictionary,row:Array) -> bool:
 		return false
 	if row[offset+VALUES.find("flip")]>0 and row[offset+VALUES.find("phase")]<=0:
 		return false
+	var active = row[offset+VALUES.find("right_tool")]
+	var stroke = row[offset+VALUES.find("righting")]
+	if not integer(active,-1,b.tools.size()-1) or not number(stroke,0,1):
+		return false
+	if active>=0 and b.tools[int(active)].id not in Parts.RIGHTERS:
+		return false
+	if (active<0)!=(stroke==0):
+		return false
 	offset += VALUES.size()
 	for key in FLAGS:
 		if row[offset]!=0 and row[offset]!=1:
@@ -145,7 +153,7 @@ static func correct(b:Dictionary,row:Array) -> bool:
 		b[key] = Vector2(row[i],row[i+1])
 		i += 2
 	for key in VALUES:
-		b[key] = float(row[i])
+		b[key] = int(row[i]) if key=="right_tool" else float(row[i])
 		i += 1
 	for key in FLAGS:
 		b[key] = bool(row[i])

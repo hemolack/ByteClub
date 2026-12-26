@@ -213,7 +213,7 @@ Open **Builder > Parts > Weapons** and choose **Add weapon**. Select a family, t
 - Use **Remove** to delete just the selected weapon. The number of conventional mounts has no fixed cap. A body spinner occupies the central rotor and can coexist with extra weapons.
 - The AI presents its highest sustained-damage directional weapon on approach. Every mount checks its own arc, position, reach, cooldown and spin speed. Multiple weapons can hit on the same tick. The damage estimate assumes every weapon can reach the target.
 
-Open **Builder > Parts > Utilities > Add utility** to fit any number of flippers, net launchers, roll cages, EMP emitters or auxiliary flamethrowers. Use the same drag, bearing, elevation and removal controls. Gray outlines show nearby mounts from the other category. Earlier single gadgets are converted on load, including saved blueprints.
+Open **Builder > Parts > Utilities > Add utility** to fit any number of flippers, net launchers, roll cages, EMP emitters, auxiliary flamethrowers or self-righting devices. Use the same drag, bearing, elevation and removal controls. Gray outlines show nearby mounts from the other category. Earlier single gadgets are converted on load, including saved blueprints.
 
 - Active utilities have individual cooldowns. Each unit adds mass and its own power draw. A rear flipper aimed at 180 degrees can throw a pursuer while a front weapon recharges.
 - Interior utility flippers extend along the roof to the edge. Their forks must reach low enough to engage. Nets and torches need a target within their own firing arc. The EMP operates radially from its mount. The passive roll cage protects the whole robot and its benefit does not stack.
@@ -229,6 +229,18 @@ The auxiliary torch deals 1 base damage per burst. Holding a rival or launching 
 A net opens in flight and catches the target after about 0.15 to 0.33 seconds, depending on range. **Entangled** shows the remaining time. For 2.7 seconds, the drive has 12% of its normal traction and 28% of its steering rate. The robot can still coast, take a hit and fire its weapons. The net itself deals no damage. Further catches refresh the timer without stacking the penalty.
 
 The game checks aim, range and elevation at launch. A successful shot stays locked during flight. The weighted net uses flexible strands fitted to a simplified chassis shape. It splits and drops away when the drive recovers. Individual ropes do not collide with spinning blades or other attachments.
+
+### Active self-righting
+
+Choose **Builder > Parts > Utilities > Add utility > Self-righting**. A robot that lands upside down has three seconds to recover. The first ready device in mount order deploys automatically. The HUD shows its progress and **Diagnostics** shows its recharge time. Invertible frames and ring spinners keep driving upside down. A working roll cage prevents an overturn on other frames, saving the active device for later.
+
+| Device | Unlock | Mass | Supply | Example recovery | Recharge |
+|---|---|---:|---|---|---:|
+| Electric righting arm | Hand tools | 3 kg | 220 W main | 1.50 s at 35 kg | 4 s |
+| Pneumatic popper | CNC mill | 2 kg | 900 W air | 0.65 s at 45 kg | 7 s |
+| Hydraulic jack | Welding rig | 5 kg | 1,000 W hydraulic | 1.10 s at 100 kg | 5 s |
+
+Install pressure modules separately in **Power systems**. The picker estimates full-power times including the required pressure modules. More mass, actuator damage and power loss slow the stroke. Stuns and loss of ground contact pause it while the countdown continues. A backup can deploy during recharge or take over after a failure, starting its own stroke within the time left. Try fighting Bouncer, Kickback and Bedrock to see the arm, popper and jack respectively.
 
 ## Supplying power
 

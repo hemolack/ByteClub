@@ -262,6 +262,9 @@ func animate(sim,dt:float):
 		var clearance = 1.46 if b.build.frame==F.INVERTIBLE else 1.3
 		if b.turn_over:
 			roll += PI*b.turn_progress
+		elif b.right_tool>=0:
+			var side = -1 if b.tools[b.right_tool].pos.x>0 else 1
+			roll += side*PI*smoothstep(0.10,1.0,b.righting)
 		node.position.y += b.height
 		node.rotation.x = b.pitch_roll.x
 		node.rotation.z = roll+b.pitch_roll.y
@@ -280,6 +283,20 @@ func animate(sim,dt:float):
 			if tool.id==1 and tool.working:
 				var axle = node.get_meta("utilities")[k].get_meta("axle")
 				axle.rotation.x = 0.17-1.16*sin(PI*clampf((tool.interval-tool.cool)/0.54,0.0,1.0))
+			elif tool.id in Parts.RIGHTERS:
+				var rig = node.get_meta("utilities")[k]
+				var stroke = b.righting if k==b.right_tool else 0.0
+				var extension = smoothstep(0,0.4,stroke)*(1.0-smoothstep(0.5,0.94,stroke))
+				var actuator = rig.get_meta("actuator")
+				var foot = rig.get_meta("foot")
+				if tool.id==Parts.Tool.RIGHT_ARM:
+					actuator.rotation.x = -1.76*extension
+				else:
+					actuator.scale.y = 0.06+extension*(1.4 if tool.id==Parts.Tool.JACK else 1.08)
+					foot.position.y = 0.30+actuator.scale.y
+				if b.inverted:
+					# Keep the contact pad on the floor while it lifts the chassis.
+					node.position.y += maxf(0.0,Duel.floor_height(b.pos)+0.09-foot.global_position.y)
 		show_wear(node,b)
 		if emit_smoke:
 			for pack in b.packs:

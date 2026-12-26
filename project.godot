@@ -33,5 +33,3 @@ environment/defaults/default_clear_color=Color(0.03, 0.04, 0.05, 1)
 [steam]
 
 initialization/app_id=480
-initialization/initialize_on_startup=false
-initialization/embed_callbacks=false

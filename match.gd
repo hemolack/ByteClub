@@ -39,7 +39,7 @@ func add_bot(build:Dictionary):
 	bots.append({"slot_id":i,"holder":-1,"build":build,"s":s,"hp":float(s.hp),"battery":s.runtime,
 		"pos":arena.spawn*(1-2*i),"angle":PI*(0.5-i),"velocity":Vector2.ZERO,
 		"hit":0.0,"arms":s.arms,"grabbing":false,"tools":s.tools,"stun":0.0,"net":0.0,"incoming_nets":[],"flip":0.0,"phase":0.0,
-		"heat":0.0,"thermal_recovery":0.0,"held":0.0,"down":0.0,"inverted":false,"turn_over":false,
+		"heat":0.0,"thermal_recovery":0.0,"held":0.0,"down":0.0,"righting":0.0,"right_tool":-1,"inverted":false,"turn_over":false,
 		"height":0.0,"out":"","wheel":1.0,"slip":0.0,"plates":0,"cutter":0.0,"rail":0.0,"hinge":0.0})
 	Motion.initialize(bots.back())
 	Components.initialize(bots.back())
@@ -115,18 +115,16 @@ func tick(a:Dictionary):
 	a.battery = maxf(0,a.battery-DT*(1.0+a.heat*0.5))
 	if a.battery<=0 and a.supply>0:
 		Components.refresh(a)
+	for tool in a.tools:
+		if tool.working:
+			tool.cool = maxf(0,tool.cool-DT*a.power_ratio)
 	if a.down>0:
-		a.down = maxf(0,a.down-DT)
-		if a.down==0:
-			a.out = "Unable to self-right"
+		recover(a)
 	if a.flip==0 and a.turn_over:
 		a.turn_over = false
 		a.inverted = not a.inverted
 		if a.inverted and not a.s.invertible:
 			a.down = 3.0
-	for tool in a.tools:
-		if tool.working:
-			tool.cool = maxf(0,tool.cool-DT*a.power_ratio)
 	for arm in a.arms:
 		if not arm.working:
 			arm.spin = 0.0
@@ -139,6 +137,40 @@ func tick(a:Dictionary):
 				arm.spin = sqrt(minf(1.0,arm.spin*arm.spin+arm.watts*a.power_ratio*DT/arm.capacity))
 	if a.build.frame==F.JOINT:
 		a.hinge = (floor_height(a.pos)-floor_height(a.pos+forward(a)*1.8))*1.4
+
+# Only the selected actuator spends a stroke. A backup can take over
+# after a fault, but must perform its own stroke within the original count.
+func recover(b:Dictionary):
+	b.down = maxf(0.0,b.down-DT)
+	if b.right_tool>=0 and not b.tools[b.right_tool].working:
+		b.right_tool = -1
+		b.righting = 0.0
+	if b.flip<=0 and b.stun<=0 and b.held<=0 and b.power_ratio>0 and b.hp>0 and not b.out:
+		if b.right_tool<0:
+			for i in b.tools.size():
+				var candidate = b.tools[i]
+				if candidate.id in Parts.RIGHTERS and candidate.working and candidate.cool<=0:
+					b.right_tool = i
+					contacts.append(["right",b.pos,candidate.id])
+					break
+		if b.right_tool>=0:
+			var tool = b.tools[b.right_tool]
+			var speed = b.power_ratio*sqrt(Components.condition(tool))
+			b.righting += DT*speed/Parts.righting_time(tool.id,b.mass)
+			if b.righting>=1.0-0.000001:
+				tool.cool = tool.interval
+				b.inverted = false
+				b.down = 0.0
+				b.right_tool = -1
+				b.righting = 0.0
+				b.rock_rate.y += 1.7
+				contacts.append(["land",b.pos,7.0])
+				return
+	if b.down<=0.000001:
+		b.down = 0.0
+		b.righting = 0.0
+		b.right_tool = -1
+		b.out = "Unable to self-right"
 
 # Local +Z is the nose. Roll reverses lateral offsets and bearings.
 func basis_dir(angle:float) -> Vector2:
@@ -274,7 +306,7 @@ func contact_point(a:Dictionary,b:Dictionary,muzzle:Vector2,aim:Vector2) -> Vect
 
 func utility(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
 	var tool = a.tools[idx]
-	if not tool.working or tool.cool>0 or tool.id==3 or (b.flip>0 and tool.id!=Parts.TORCH):
+	if not tool.working or tool.cool>0 or tool.id==Parts.Tool.CAGE or tool.id in Parts.RIGHTERS or (b.flip>0 and tool.id!=Parts.TORCH):
 		return {}
 	var muzzle = origin_offset(a,tool)
 	var aim = basis_dir(a.angle+firing_angle(a,tool))
