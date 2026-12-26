@@ -26,9 +26,9 @@ class FakeUGC:
 	func getAppID(): return 480
 	func createItem(_app,_type): item_created.emit(1,123,false)
 	func startItemUpdate(app,id): return 77 if app==480 and id==123 else -1
-	func setItemTitle(handle,title): return handle==77 and title.contains("Cobra")
-	func setItemDescription(_h,description): return description.length()>0
-	func setItemTags(_h,tags,_admin): return "Chassis" in tags
+	func setItemTitle(handle,title): return handle==77 and title.begins_with("Byte Club") and title.contains("Cobra")
+	func setItemDescription(_h,description): return "Byte Club" in description
+	func setItemTags(_h,tags,_admin): return "Chassis" in tags and "Byte Club" in tags
 	func setItemContent(_h,folder):
 		path = folder
 		return path.is_absolute_path()
@@ -170,6 +170,8 @@ func workshop():
 	S.put(doc.shape,2,0,Vector2(3,-3))
 	doc.private_data = "excluded"
 	w.attach(api)
+	w.browse()
+	check(api.overlay.contains("searchtext=Byte+Club"),"Byte Club Workshop search")
 	w.publish(doc)
 	check(api.submitted and w.pending.id==123,"publish stages")
 	check(DirAccess.get_files_at(api.path)==PackedStringArray([Workshop.FILE]) and api.preview.get_base_dir()!=api.path,"isolated content")

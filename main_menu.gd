@@ -28,9 +28,9 @@ func setup(g):
 	var floor_fade = g.shade(0,588,1440,312,"070d1600","070d16")
 	floor_fade.texture.gradient.add_point(0.57,Color("070d16d0"))
 	g.put(self,0,0,1440,900)
-	g.icon("logo",99,93,110,g.GOLD)
-	g.label("ROBOT",222,58,331,92,64,g.WHITE,g.title_font)
-	g.label("FIGHTERS",218,125,435,96,66,g.GOLD,g.title_font)
+	g.icon("logo",65,47,190,g.GOLD)
+	g.label("BYTE",270,54,295,90,72,g.WHITE,g.title_font)
+	g.label("CLUB",255,121,310,92,72,g.GOLD,g.title_font)
 	g.panel(1001,12,416,58,"070d16cf",6)
 	g.account_bar()
 	var details = ["Build, customize and upgrade robots","Duel a rival or enter Battle Royale",

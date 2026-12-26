@@ -254,7 +254,7 @@ func run():
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(scene.profile.path))
 	scene.queue_free()
 	await process_frame
-	print("Robot Fighters: %d checks, %d failures"%[checks,failures])
+	print("Byte Club: %d checks, %d failures"%[checks,failures])
 	quit(1 if failures else 0)
 
 const W = Parts.Weapon

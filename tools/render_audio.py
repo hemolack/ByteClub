@@ -1,4 +1,4 @@
-"""Render Robot Fighters' original mono effects. Run with Python, NumPy and SciPy.
+"""Render Byte Club's original mono effects. Run with Python, NumPy and SciPy.
 The checked-in waves are ready for Godot. No Python dependency at runtime.
 """
 from pathlib import Path

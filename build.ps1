@@ -21,11 +21,14 @@ try {
     if ($LASTEXITCODE) { throw 'Career verification failed' }
     & $editor --headless --script tests/online.gd
     if ($LASTEXITCODE) { throw 'Multiplayer verification failed' }
-    & $editor --headless --export-pack "Windows Desktop" "build/RobotFighters.pck"
-    if ($LASTEXITCODE) { throw 'Pack export failed' }
-    Copy-Item -LiteralPath $release.FullName -Destination 'build/RobotFighters.exe' -Force
+    # Let Godot apply the project's icon and version metadata to the Steam
+    # template. Keep the cached template outside the distributable folder.
+    New-Item -Path '.godot/byte-club' -ItemType Directory -Force | Out-Null
+    Copy-Item -LiteralPath $release.FullName -Destination '.godot/byte-club/windows-release.exe' -Force
+    & $editor --headless --export-release "Windows Desktop" "build/ByteClub.exe"
+    if ($LASTEXITCODE) { throw 'Windows export failed' }
     Copy-Item -LiteralPath (Join-Path $templates 'steam_api64.dll') -Destination 'build' -Force
-    Write-Output "Built build/RobotFighters.exe with $($release.Name)"
+    Write-Output "Built build/ByteClub.exe with $($release.Name)"
 }
 finally {
     Pop-Location

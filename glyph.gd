@@ -1,4 +1,5 @@
 extends Control
+const LOGO = preload("res://byte-club.svg")
 var kind:String
 var tint:Color
 func line(points:Array, w:=1.8):
@@ -12,8 +13,7 @@ func _draw():
 	draw_set_transform(Vector2.ZERO,0,size/24.0)
 	match kind:
 		"logo":
-			draw_colored_polygon(PackedVector2Array([Vector2(0,4),Vector2(24,4),Vector2(21,9),Vector2(9,9),Vector2(3,20),Vector2(-2,20),Vector2(4,9),Vector2(-3,9)]),tint)
-			draw_colored_polygon(PackedVector2Array([Vector2(10,11),Vector2(20,11),Vector2(17,16),Vector2(13,16),Vector2(16,20),Vector2(10,20),Vector2(7,16)]),tint)
+			draw_texture_rect(LOGO,Rect2(0,0,24,24),false)
 		"undo","redo":
 			if kind=="redo":
 				draw_set_transform(Vector2(size.x,0),0,Vector2(-size.x,size.y)/24)

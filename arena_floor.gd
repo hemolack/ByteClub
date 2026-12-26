@@ -61,7 +61,13 @@ func build(root:Node3D,layout:Arena):
 	ring(world,Vector3(0,0.012,0),radius,0.041,"8093a2" if layout.id==Arena.PIT else accent)
 	ring(world,Vector3(0,0.012,0),radius+0.14,0.015,STEEL)
 	box(world,Vector3.ZERO,Vector3(0.05,0.02,2*z-1.72),"8093a2")
-	stencil(world,"RF",Vector3(0,0.024,0),2.1,"77564a" if layout.id==Arena.FOUNDRY else "4e6172",FLOOR)
+	var logo = Sprite3D.new()
+	logo.texture = preload("res://byte-club.svg")
+	logo.pixel_size = (2.48 if layout.id==Arena.FOUNDRY else 2.98)/logo.texture.get_width()
+	logo.position = Vector3(0,0.036,0)
+	logo.rotation = FLOOR
+	logo.modulate = Color(1,1,1,0.54)
+	world.add_child(logo)
 	if layout.id==Arena.FOUNDRY:
 		for side in [-1,1]:
 			saw_track(side)

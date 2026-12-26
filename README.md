@@ -1,10 +1,10 @@
-# Robot Fighters
+# Byte Club
 
 A 3D robot builder with autonomous solo battles and one-on-one Steam multiplayer. Godot builds the 3D models, lighting and icons. The original sound bank ships with the project. No asset downloads are needed.
 
 ## Play on Windows
 
-Launch `build/RobotFighters.exe` from the local Windows build. Keep `RobotFighters.pck` and `steam_api64.dll` beside it. If you have the source only, open `project.godot` in the GodotSteam editor and press F5.
+Launch `build/ByteClub.exe` from the local Windows build. Keep `ByteClub.pck` and `steam_api64.dll` beside it. If you have the source only, open `project.godot` in the GodotSteam editor and press F5.
 
 The main menu shows your active robot. Click a mode or use the up and down arrows and Enter. **Main menu** takes you back from each mode. Escape backs out of the current selection.
 
@@ -22,7 +22,7 @@ The main menu shows your active robot. Click a mode or use the up and down arrow
 5. Change plate thickness, drive and weapon output, and AI in **Tuning**. Change body and accent colors in **Paint**. In **Practice**, choose **Change rival** to browse 45 opponents.
 6. Watch the solo match. Pause with Escape or the pause button. The speed button cycles through 1×, 2× and 0.5×. Withdrawing records a loss.
 
-Build changes, up to six robot blueprints, your chassis library, cash, workshop machines, sound preference and record are saved in `user://garage.cfg`. On Windows this is normally `%APPDATA%\Godot\app_userdata\Robot Fighters\garage.cfg`.
+Build changes, up to six robot blueprints, your chassis library, cash, workshop machines, sound preference and record are saved in `user://garage.cfg`. On Windows this is normally `%APPDATA%\Godot\app_userdata\Byte Club\garage.cfg`. If that file is missing, Byte Club loads the previous Robot Fighters garage from the same app data directory. Future saves leave the original file untouched.
 
 ## Chassis Studio
 
@@ -88,10 +88,10 @@ Career and Practice wins share cash, lifetime rewards and the offline record. Ea
 
 ## Steam multiplayer
 
-Use the same Windows build on two PCs, each signed in to a different Steam account. Launch Robot Fighters on both PCs before sending an invitation. This test build uses the shared Spacewar App ID 480, so Steam may display Spacewar. Each player should equip a battle-ready robot in the builder and select **Main menu > Online**.
+Use the same Windows build on two PCs, each signed in to a different Steam account. Launch Byte Club on both PCs before sending an invitation. This test build uses the shared Spacewar App ID 480, so Steam may display Spacewar. Each player should equip a battle-ready robot in the builder and select **Main menu > Online**.
 
-- **Quick Match** searches for another waiting Robot Fighters player in your class. If no one is waiting, it opens a two-player lobby and keeps searching. The host picks a random arena. Use **Cancel** or Escape to leave the queue.
-- **Challenge Friend** lets you pick an online Steam friend and send an invitation to a private match. Set **Friend Arena** at the bottom of the screen first. The other player accepts the invitation in Steam, then selects **Accept** in Robot Fighters. If the invitation expires, send a new one.
+- **Quick Match** searches for another waiting Byte Club player in your class. If no one is waiting, it opens a two-player lobby and keeps searching. The host picks a random arena. Use **Cancel** or Escape to leave the queue.
+- **Challenge Friend** lets you pick an online Steam friend and send an invitation to a private match. Set **Friend Arena** at the bottom of the screen first. The other player accepts the invitation in Steam, then selects **Accept** in Byte Club. If the invitation expires, send a new one.
 - Both players watch the same autonomous fight at normal speed. Each can orbit and zoom independently. The host is blue and the guest is red. Diagnostics are available after the fight. Withdrawing or losing the connection interrupts the match. Online matches are unranked and earn cosmetics. Cash and the solo record stay unchanged.
 - Online designs can have up to 32 weapons, 32 utilities, 32 of each supply type, 64 decals and a 15-character name. The usual equipment and power checks still apply. These network limits do not change solo construction.
 - If Steam is offline, sign in and select **Retry connection**. Solo play works without Steam.
@@ -333,9 +333,9 @@ Try these matchups.
 
 ## Development
 
-The installed GodotSteam editor reports Godot 4.6.1 and GodotSteam module 4.17.1. The local Windows release template reports Godot 4.6.2. Compatibility with a release labeled 6.4.1 has not been verified. The project also supports running without the Steam singleton. Replace 480 with the assigned Robot Fighters App ID in `steam/initialization/app_id` before publishing. Leave automatic initialization and embedded callbacks disabled because the game calls `steamInitEx` and pumps callbacks itself. Set the ID to zero to disable Steam.
+The installed GodotSteam editor reports Godot 4.6.1 and GodotSteam module 4.17.1. The local Windows release template reports Godot 4.6.2. Compatibility with a release labeled 6.4.1 has not been verified. The project also supports running without the Steam singleton. Replace 480 with the assigned Byte Club App ID in `steam/initialization/app_id` before publishing. Leave automatic initialization and embedded callbacks disabled because the game calls `steamInitEx` and pumps callbacks itself. Set the ID to zero to disable Steam.
 
-In PowerShell, run these commands from the project root. The build script imports the project, runs the test suite, exports the game pack and copies the installed GodotSteam Windows x64 template and matching Steam DLL. Adjust the installation directory if needed.
+In PowerShell, run these commands from the project root. The build script imports the project, runs the test suite, caches the installed GodotSteam Windows x64 template in `.godot/byte-club/`, exports ByteClub.exe and ByteClub.pck with the project icon, and copies the matching Steam DLL. Adjust the installation directory if needed.
 
 ```powershell
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --import

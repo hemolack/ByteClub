@@ -12,11 +12,17 @@ var losses := 0
 var designs := []
 var blueprints := []
 var muted := false
-var path := "user://garage.cfg"
+const DEFAULT_PATH = "user://garage.cfg"
+var path := DEFAULT_PATH
 
 func load_data():
 	var file = ConfigFile.new()
-	if file.load(path) != OK:
+	# Renaming the application moves user://. Only fall back for a missing
+	# default garage, never for test profiles or an existing Byte Club save.
+	var source = path
+	if path==DEFAULT_PATH and not FileAccess.file_exists(path):
+		source = OS.get_user_data_dir().get_base_dir().path_join("Robot Fighters/garage.cfg")
+	if file.load(source) != OK:
 		return
 	var owned = file.get_value("garage","machines",[])
 	if owned is Array:

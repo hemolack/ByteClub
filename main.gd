@@ -269,7 +269,7 @@ func redraw():
 	panel(0,0,1440,82,INK)
 	panel(0,81,1440,1,LINE)
 	button("Main menu",28,18,145,46,page.bind(MENU),CARD,WHITE,17,LINE)
-	icon("logo",214,18,45,GOLD)
+	icon("logo",195,9,64,GOLD)
 	var mode = "Workshop" if in_workshop else ("Career" if section==6 else ("Online" if online else "Practice"))
 	label(mode.to_upper(),270,9,255,62,29,WHITE,title_font)
 	if in_workshop:

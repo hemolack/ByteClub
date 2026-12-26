@@ -25,7 +25,7 @@ func available() -> bool:
 
 func browse():
 	if available():
-		api.activateGameOverlayToWebPage("https://steamcommunity.com/workshop/browse/?appid=%d&searchtext=Robot+Fighters"%api.getAppID(),0)
+		api.activateGameOverlayToWebPage("https://steamcommunity.com/workshop/browse/?appid=%d&searchtext=Byte+Club"%api.getAppID(),0)
 
 func read_item(folder:String) -> Dictionary:
 	if not folder.is_absolute_path():
@@ -126,7 +126,7 @@ func created(result:int,id:int,terms:bool):
 	pending.id = id
 	pending.terms = terms
 	var handle = api.startItemUpdate(pending.app,id)
-	if handle==-1 or not api.setItemTitle(handle,"Robot Fighters • "+pending.name) or not api.setItemDescription(handle,"Custom chassis for Robot Fighters. Subscribe, then sync in Chassis Studio.") or not api.setItemTags(handle,["Robot Fighters","Chassis"],false) or not api.setItemContent(handle,pending.content) or not api.setItemPreview(handle,pending.path.path_join("preview.png")) or not api.setItemVisibility(handle,0):
+	if handle==-1 or not api.setItemTitle(handle,"Byte Club • "+pending.name) or not api.setItemDescription(handle,"Custom chassis for Byte Club. Subscribe, then sync in Chassis Studio.") or not api.setItemTags(handle,["Byte Club","Chassis"],false) or not api.setItemContent(handle,pending.content) or not api.setItemPreview(handle,pending.path.path_join("preview.png")) or not api.setItemVisibility(handle,0):
 		finish("Steam rejected item data. Check item %d."%id)
 		return
 	status = "Uploading "+pending.name+"…"
