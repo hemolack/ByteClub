@@ -47,6 +47,10 @@ static func blueprint(data) -> Dictionary:
 			if mount.is_empty():
 				return {}
 			b[key].append(mount)
+	if data.has("tactics"):
+		b.tactics = Parts.Tactics.decode(data.tactics)
+		if b.tactics.is_empty():
+			return {}
 	if data.has("custom"):
 		b.custom = Parts.Structure.decode(data.custom)
 		if b.custom.is_empty():
@@ -61,7 +65,7 @@ static func blueprint(data) -> Dictionary:
 			return {}
 		b.look.decals.append(decal)
 	# A peer supplies artwork IDs, never its private achievement history.
-	if not Parts.valid(b,[0,1,2,3,4],0,{},false) or not Parts.missing(b).is_empty():
+	if not Parts.valid(b,range(Parts.SHOPS.size()),0,{},false) or not Parts.missing(b).is_empty():
 		return {}
 	return b
 

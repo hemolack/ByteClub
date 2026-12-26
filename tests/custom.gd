@@ -21,6 +21,7 @@ class FakeUGC:
 	var submitted = false
 	var ready = false
 	var overlay = ""
+	var tag = "Chassis"
 	var downloading = false
 	func loggedOn(): return true
 	func getAppID(): return 480
@@ -28,7 +29,7 @@ class FakeUGC:
 	func startItemUpdate(app,id): return 77 if app==480 and id==123 else -1
 	func setItemTitle(handle,title): return handle==77 and title.begins_with("Byte Club") and title.contains("Cobra")
 	func setItemDescription(_h,description): return "Byte Club" in description
-	func setItemTags(_h,tags,_admin): return "Chassis" in tags and "Byte Club" in tags
+	func setItemTags(_h,tags,_admin): return tag in tags and "Byte Club" in tags
 	func setItemContent(_h,folder):
 		path = folder
 		return path.is_absolute_path()
@@ -191,6 +192,21 @@ func workshop():
 	check(not w.pending.is_empty(),"ignore unrelated callback")
 	api.item_updated.emit(1,true,123)
 	check(w.pending.is_empty() and w.status.contains("agreement") and api.overlay.contains("123") and not DirAccess.dir_exists_absolute(api.path),"completion and cleanup")
+
+	api.tag = "Tactics"
+	var program = P.Tactics.preset()
+	P.Tactics.upgrade(program)
+	var tactics = {"format":"byte_tactics_1","name":"Cobra","program":program,"private_data":true}
+	w.publish(tactics)
+	check(api.submitted and w.pending.tag=="Tactics","Publish independent program")
+	check(DirAccess.get_files_at(api.path)==PackedStringArray([Workshop.TACTICS_FILE]),"Tactics gets its own data file")
+	tactics.erase("private_data")
+	w.refresh()
+	check(w.items.is_empty() and w.programs==[tactics],"Round trip only program and name")
+	api.item_updated.emit(1,false,123)
+	check(w.pending.is_empty() and not DirAccess.dir_exists_absolute(api.path),"Clean tactics staging files")
+	program.nodes[0][2] = 0
+	check(w.tactic_doc(tactics).is_empty(),"Reject subscribed program loop")
 
 func _init():
 	geometry()

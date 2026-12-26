@@ -6,8 +6,8 @@ const Arena = preload("res://arena.gd")
 const Match = preload("res://match.gd")
 # Spacewar is shared with unrelated games. Bump this when rules or packets change.
 const KEY = "robot_fighters_queue"
-# Recovery strokes and actuator selection are part of each checkpoint.
-const VERSION = "robot_fighters_6"
+# Programmed drivers and controller HP require matching simulation rules.
+const VERSION = "robot_fighters_7"
 const QUICK = VERSION+"_quick"
 const FRIEND = VERSION+"_friend"
 const CHANNEL = 37

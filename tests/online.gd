@@ -189,6 +189,9 @@ func run():
 		check(a.reward_mode==Parts.Livery.QUICK and b.reward_mode==Parts.Livery.QUICK,"Quick Match rewards")
 		play(a,b)
 	await process_frame
+	a.profile.machines.append(Parts.Tactics.WORKSTATION)
+	a.build.tactics = Parts.Tactics.preset(5)
+	Parts.Tactics.upgrade(a.build.tactics)
 	press(a,"Open")
 	press(a,"Challenge Friend")
 	press(a,Arena.NAMES[a.arena_id])
@@ -201,10 +204,12 @@ func run():
 	press(b,"Accept")
 	if handshake(a,b):
 		check(b.sim.arena.id==Arena.FOUNDRY,"Friend joins selected arena")
+		check(b.sim.bots[0].computer.working and b.sim.bots[0].build.tactics==a.build.tactics,"Advanced program received by peer")
 		check(a.reward_mode==Parts.Livery.FRIEND and b.reward_mode==Parts.Livery.FRIEND,"Private rewards")
 		check(a.reward_class==Weight.OPEN and b.reward_class==Weight.LIGHT,"Each friend chooses their own reward class")
 		play(a,b)
 	await process_frame
+	a.build.erase("tactics")
 	a.set_open(false)
 	var before_interrupt = [a.profile.progress.duplicate(),b.profile.progress.duplicate()]
 	# Concurrent empty searches produce two owners. Only one switches rooms.

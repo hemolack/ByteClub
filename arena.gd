@@ -53,6 +53,37 @@ func saw_position(side:int,time:float) -> Vector2:
 		point.x = ACID_SAW_X*side
 	return point
 
+# Distance from the collision envelope to the nearest active hazard.
+# The acid pit and rails use the robot center, matching the elimination rules.
+func sense(bot:Dictionary,time:float) -> Dictionary:
+	var p:Vector2 = bot.pos
+	var room = limit-p.abs()
+	var rail_dir = Vector2.ZERO
+	var axis = room.min_axis_index()
+	rail_dir[axis] = 1.0 if p[axis]>=0 else -1.0
+	var wall = room[axis]
+	var info = {"point":p+rail_dir*wall,"distance":wall,"wall":wall,"hazard":"Shock rail"}
+	if id==ACID and p.length()-ACID_RADIUS<info.distance:
+		info.point = p.normalized()*ACID_RADIUS
+		info.distance = p.length()-ACID_RADIUS
+		info.hazard = "Acid pit"
+	if id in [FOUNDRY,ACID]:
+		for side in [-1,1]:
+			var center = saw_position(side,time)
+			var half = Vector2(0.1,SAW_RADIUS)
+			var d = p.distance_to(p.clamp(center-half,center+half))-bot.s.radius
+			if d<info.distance:
+				info.point = center
+				info.distance = d
+				info.hazard = "Saw"
+		for center in (ACID_GRINDERS if id==ACID else GRINDERS):
+			var d = p.distance_to(p.clamp(center-DRUM_HALF,center+DRUM_HALF))-bot.s.radius
+			if d<info.distance:
+				info.point = center
+				info.distance = d
+				info.hazard = "Shredder"
+	return info
+
 func contact(bot:Dictionary,time:float) -> Dictionary:
 	if id not in [FOUNDRY,ACID] or bot.cutter>0 or bot.out!="":
 		return {}

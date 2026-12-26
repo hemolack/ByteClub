@@ -56,6 +56,8 @@ const MainMenu = preload("res://main_menu.gd")
 const MENU = 8
 const PRACTICE = 9
 const ROYALE = 10
+const TACTICS = 11
+var tactics = preload("res://tactics_editor.gd").new()
 const Royale = preload("res://royale.gd")
 const RoyaleUI = preload("res://royale_ui.gd")
 var royale_hud = RoyaleUI.new()
@@ -93,6 +95,8 @@ var speed := 1.0
 var elapsed := 0.0
 var finishing := 0.0
 var hud := []
+var debug_ai := false
+var debug_overlay:Control
 var timer:Label
 var pause_button:Button
 var speed_button:Button
@@ -256,6 +260,9 @@ func redraw():
 	decal_board = null
 	wipe()
 	field = null
+	if section==TACTICS:
+		tactics.draw()
+		return
 	if section==7:
 		designer.draw()
 		return
@@ -304,6 +311,8 @@ func redraw():
 	icon_button("rotate",40,616,40,40,reset_view,"Reset view",WHITE,"131d29da")
 	panel(85,616,209,40,"121b26cd",5)
 	label("Drag to orbit  /  Scroll zoom",91,616,197,40,15,"dce5ef",regular,1)
+	if section==0 and slot=="" and tab==0:
+		tactics_button(701,105,229,47)
 	if in_workshop:
 		panel(304,616,213,40,"111d29f2",5)
 		label(Weight.description(Weight.of(build)),304,616,213,40,17,BLUE,heavy,1)
@@ -438,6 +447,14 @@ func show_stats():
 		label(data[1].to_upper(),x+29,686,116,28,16,GRAY,mono)
 		label(data[2],x,711,146,39,23,WHITE,heavy)
 		meter(x,758,136,4,data[3],GOLD)
+
+func tactics_button(x,y,w,h):
+	var locked = Parts.Tactics.WORKSTATION not in profile.machines
+	var text = "Unlock tactics" if locked else "Combat tactics"
+	if build.has("tactics"):
+		text = "Tactics  /  "+("Priorities" if build.tactics.tier==Parts.Tactics.BASIC else "Visual")
+	var btn = button(text,x,y,w,h,tactics.open.bind(self),CARD,GRAY if locked else BLUE,17,LINE)
+	btn.tooltip_text = "Buy the %s in Machines"%Parts.SHOPS[Parts.Tactics.WORKSTATION][0] if locked else "Edit priorities and visual AI programs"
 
 func builder():
 	for n in 3:
@@ -715,7 +732,7 @@ func tuning():
 		var v = build[key]
 		var low = 0 if key in Parts.options else 1
 		var value = Parts.options[key][v][0] if low==0 else str(v)+" / 5"
-		label(Parts.TUNE[key],992,y,225,36,18,WHITE,heavy)
+		label("Fallback AI" if key=="aim" and build.has("tactics") else Parts.TUNE[key],992,y,225,36,18,WHITE,heavy)
 		icon_button("minus",1220,y,40,38,equip.bind(key,posmod(v-low-1,count)+low),"Previous")
 		label(value,1260,y,112,38,18,GOLD,heavy,1)
 		icon_button("plus",1372,y,40,38,equip.bind(key,posmod(v-low+1,count)+low),"Next")
@@ -724,6 +741,7 @@ func tuning():
 		else:
 			label(Parts.options.aim[v][2],992,y+42,424,30,16,GRAY)
 		n += 1
+	tactics_button(990,569,424,54)
 	label("High output increases demand. Check the",992,666,425,30,17,GRAY)
 	label("power budget after tuning.",992,695,425,30,17,GRAY)
 
@@ -1094,12 +1112,15 @@ func machines():
 	heading("Machines")
 	label("Buy a machine to unlock its parts permanently.",990,183,430,33,17,GRAY)
 	for i in range(1,Parts.SHOPS.size()):
-		var y = 232+(i-1)*128
+		var y = 222+(i-1)*112
 		var shop = Parts.SHOPS[i]
 		var owned = i in profile.machines
-		panel(990,y,424,116,CARD,7,LINE)
-		label(shop[0],1007,y+9,245,37,21,WHITE,heavy)
-		var desc = label(shop[2],1007,y+44,390,66,16,GRAY)
+		panel(990,y,424,105,CARD,7,LINE)
+		var title_size = 21
+		while title_size>15 and heavy.get_string_size(shop[0],HORIZONTAL_ALIGNMENT_LEFT,-1,title_size).x>257:
+			title_size -= 1
+		label(shop[0],1007,y+9,257,37,title_size,WHITE,heavy)
+		var desc = label(shop[2],1007,y+42,390,60,15,GRAY)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if owned:
 			label("Installed",1254,y+10,143,35,17,MINT,heavy,2)
@@ -1403,6 +1424,11 @@ func _input(event):
 			get_viewport().set_input_as_handled()
 			end_intro()
 		return
+	if not sim and section==TACTICS:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+			tactics.back()
+			get_viewport().set_input_as_handled()
+		return
 	if not sim and section==MENU:
 		menu.navigate(event)
 		return
@@ -1433,6 +1459,9 @@ func _input(event):
 		else:
 			go_back()
 	if sim or field or section==6:
+		if sim and sim.result==-1 and not inspecting and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_D:
+			toggle_debug()
+			return
 		if sim and sim.result==-1 and not inspecting and event is InputEventKey and event.pressed and event.keycode in [KEY_R,KEY_HOME]:
 			stage.reset_battle_view()
 		return
@@ -1482,7 +1511,7 @@ func retry_steam():
 	redraw()
 
 func on_invite():
-	if not sim and not net.state and not color_popup and section!=7:
+	if not sim and not net.state and not color_popup and section not in [7,TACTICS]:
 		online_menu()
 
 func online_menu():
@@ -1703,6 +1732,14 @@ func end_intro():
 	clear_intro()
 	sfx.menu("start")
 
+func toggle_debug():
+	debug_ai = not debug_ai
+	match_ui()
+
+func setup_debug():
+	debug_overlay = preload("res://tactics_debug.gd").new()
+	debug_overlay.bind(self)
+
 func match_ui():
 	wipe()
 	hud.clear()
@@ -1715,6 +1752,7 @@ func match_ui():
 	arena_input.gui_input.connect(battle_camera_input)
 	if sim is Royale:
 		royale_hud.build(self)
+		setup_debug()
 		return
 	panel(0,0,1440,164,"060b12d9")
 	shade(0,164,1440,58,"060b12d9","060b1200")
@@ -1780,6 +1818,7 @@ func match_ui():
 	button("     Reset view",1080,825,156,48,stage.reset_battle_view,CARD,WHITE,17).tooltip_text = "Drag or use arrow keys to orbit. Scroll or use + / - to zoom. R resets the camera."
 	icon("rotate",1095,838,21,BLUE)
 	button("Withdraw",1253,825,143,48,forfeit)
+	setup_debug()
 	update_hud()
 
 func update_hud():
@@ -2082,6 +2121,8 @@ func _process(delta:float):
 				end_intro()
 		return
 	if sim.result==-1 and not inspecting:
+		if debug_ai and is_instance_valid(debug_overlay):
+			debug_overlay.queue_redraw()
 		battle_camera_keys(minf(delta,0.1))
 	if paused:
 		return

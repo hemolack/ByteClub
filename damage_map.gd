@@ -236,6 +236,10 @@ func _draw():
 			alarm(panel,q)
 		drive(r)
 		internals(r)
+	if bot.get("computer",{}):
+		var cpu = CENTER-Vector2(0,9)
+		chip(cpu,Vector2(8,7),bot.computer)
+		alarm(bot.computer,cpu)
 	if until>clock and not last.is_empty():
 		var tag = last.title+"   "+(str(ceili(100*last.hp/last.max_hp))+"%" if last.working else "OFFLINE")
 		var w = minf(335,font.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+24)

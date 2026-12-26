@@ -11,6 +11,7 @@ var progress := {}
 var losses := 0
 var designs := []
 var blueprints := []
+var programs := {}
 var muted := false
 const DEFAULT_PATH = "user://garage.cfg"
 var path := DEFAULT_PATH
@@ -58,6 +59,13 @@ func load_data():
 			var doc = Parts.read_design(shape)
 			if not doc.is_empty():
 				designs.append(doc)
+	var library = file.get_value("garage","programs",{})
+	if library is Dictionary and Parts.Tactics.WORKSTATION in machines:
+		for title in library:
+			if title is String and title.length() in range(1,25) and programs.size()<12:
+				var program = Parts.Tactics.decode(library[title])
+				if program:
+					programs[title] = program
 	var plans = file.get_value("garage","blueprints",[])
 	if plans is Array:
 		for plan in plans:
@@ -78,7 +86,7 @@ func load_data():
 
 func save() -> bool:
 	var file = ConfigFile.new()
-	for key in ["build","machines","cash","wins","losses","blueprints","designs","muted","progress"]:
+	for key in ["build","machines","cash","wins","losses","blueprints","programs","designs","muted","progress"]:
 		file.set_value("garage",key,get(key))
 	file.set_value("career","circuit",career.data())
 	return file.save(path) == OK

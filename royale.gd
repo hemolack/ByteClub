@@ -45,6 +45,7 @@ func choose_target(a:Dictionary) -> int:
 		return driver.mark
 	var best = INF
 	var previous:int = driver.mark
+	var preference = a.build.tactics.target if a.computer and a.computer.working else 0
 	driver.mark = -1
 	for i in alive:
 		if i==a.slot_id or bots[i].out:
@@ -52,8 +53,13 @@ func choose_target(a:Dictionary) -> int:
 		var b = bots[i]
 		var distance:float = a.pos.distance_to(b.pos)
 		var score = distance*(0.81 if previous==i else 1.0)
-		if b.down>0:
-			score += 5.0
+		match preference:
+			1: score = b.hp/b.s.hp*100.0+distance*0.05
+			2: score = -b.hp/b.s.hp*100.0+distance*0.05
+			3: score = (2-b.plates if b.panels else 0)*50.0+distance
+			_:
+				if b.down>0:
+					score += 5.0
 		if score<best:
 			best = score
 			driver.mark = i
@@ -173,6 +179,10 @@ func step():
 		if nearby.is_empty():
 			continue
 		nearby.sort_custom(func(x,y): return a.pos.distance_squared_to(bots[x].pos)<a.pos.distance_squared_to(bots[y].pos))
+		if a.computer and a.computer.working and a.driver.mark in nearby:
+			# Give the selected opponent first refusal on every ready mount.
+			nearby.erase(a.driver.mark)
+			nearby.push_front(a.driver.mark)
 		mechanisms(i,a,bots[nearby[0]],queued)
 		if disabled(a):
 			continue

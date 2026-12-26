@@ -4,6 +4,7 @@ extends RefCounted
 enum Frame { BOX, SPRINT, BULWARK, WEDGE, INVERTIBLE, SHELL, RING, JOINT }
 enum Weapon { SAW, HAMMER, TWIN, FLAME, EMPTY_MOUNT, DISK, DRUM, EGG, UNDER, MID,
 	OVER, SHELL, RING, AIR, HYDRAULIC, LIFT, HAMMER_SAW, AXE, CRUSH, GRAB, CLAMP, PLATTER }
+const Tactics = preload("res://tactics.gd")
 const Structure = preload("res://structure.gd")
 const Livery = preload("res://livery.gd")
 const BODY = {Frame.SHELL:Weapon.SHELL, Frame.RING:Weapon.RING}
@@ -35,7 +36,8 @@ const SHOPS = [
 	["3D printer",180,"ABS, net launcher, omni wheels, eggbeater, midcutter disk and clamper"],
 	["CNC mill",430,"Aluminum, lithium, twin blade, overhead bar, hammer-saw, shell, ring and popper"],
 	["Welding rig",750,"Steel, tracks, both flamethrowers, hydraulic flipper, crusher and jack"],
-	["Composite oven",1200,"Carbon fiber, supercapacitor and EMP"]
+	["Composite oven",1200,"Carbon fiber, supercapacitor and EMP"],
+	["Programming Workstation",450,"Program your robot with priority rules or a visual flowchart."]
 ]
 const SLOTS = {"frame":"Chassis frame","base":"Frame material","armor":"Armor plates",
 	"power":"Power systems","drive":"Mobility","weapon":"Weapons","tool":"Utilities"}
@@ -360,6 +362,8 @@ static func rival(i:int) -> Dictionary:
 	return b
 
 static func valid(b:Dictionary,machines:Array,wins:=0,progress:Dictionary={},check_unlocks:=true) -> bool:
+	if b.has("tactics") and (Tactics.WORKSTATION not in machines or Tactics.decode(b.tactics).is_empty()):
+		return false
 	if not Livery.valid(b.get("look"),wins,progress,check_unlocks):
 		return false
 	if typeof(b.get("name"))!=TYPE_STRING or b.name.strip_edges().is_empty():
@@ -525,6 +529,8 @@ static func stats(b:Dictionary) -> Dictionary:
 		hp = design.hp
 		plate_hp = (design.skins[0].hp+design.skins[1].hp)*0.5
 		tool_load += design.watts
+	mass += Tactics.KG[Tactics.tier(b)]
+	tool_load += Tactics.WATTS[Tactics.tier(b)]
 	var speed:float = 5.3*d[4]*sqrt(31.0/mass)*(0.64+0.12*b.motor)*sqrt(p[5])
 	var drive = ceili(mass*(12+1.55*b.motor*b.motor)*(1.12 if b.drive==3 else 1.0)) if b.drive!=EMPTY.drive else 0
 	var auxiliary = 95+tool_load+ceili(total.z*0.3)

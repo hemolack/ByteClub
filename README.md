@@ -258,6 +258,41 @@ Try two saws spaced apart on the front edge and a backward-facing pneumatic flip
 
 Older single-weapon profiles and blueprints are converted when loaded. Their original weapon and lateral position are retained, and sufficient modules are assigned during migration. Subsequent edits require manual provisioning.
 
+## Combat tactics
+
+Buy the **Programming Workstation** once in **Workshop > Machines** for $450. In **Builder**, click **Combat tactics** above the robot, or open it from **Tuning**. Pick a preset to start, then choose **Apply** to install the program on the current robot. **Cancel** discards the draft. **Use stock AI** removes the module and restores the Rush, Flank or Skirmish setting from Tuning.
+
+| Module | Mass | Main supply | Program |
+|---|---:|---:|---|
+| Priorities | 0.5 kg | 45 W | Up to six rules and an Otherwise action |
+| Advanced | 1.2 kg | 110 W | Up to 16 connected decision and action nodes |
+
+Both modules include sensing for hazards, distance, motion, heat, armor, health and weapon readiness. Their mass counts toward the weight class. The controller has its own HP and draws power while online. If it fails, the bot switches to its stock AI. Career repairs cover the controller under Weapons & tools. Robots saved before the upgrade keep their previous AI.
+
+### Try a priority list
+
+Choose **Balanced**. The controller checks enabled rules from the top on every combat tick. Drag a handle or use the arrows to change priority. Use the On/Off button to test a rule without deleting it. Adjust a percentage or distance with the plus and minus buttons.
+
+1. **Hazard nearby · 1 m → Evade hazard** steers away from the closest shock rail, saw, shredder or acid pit. Momentum can still carry a bot into danger.
+2. **Enemy behind → Face target** turns toward the enemy without driving forward.
+3. **Spinner below · 75% → Keep distance** gives a working rotor time to accelerate.
+4. **Enemy armor breached → Attack weak side** tries to approach the more exposed side.
+5. **Otherwise → Pursue** closes the gap when no rule matches.
+
+The other presets are Berserker, Matador, Opportunist, Ringmaster and Surgeon. **Royale target** sets the preference for the nearest, weakest, strongest or most exposed opponent in an eight-bot match. Weapons still fire independently when their reach, arc and cooldown allow it. A movement command cannot override a pin, a disabled drive or an automatic self-righting attempt.
+
+### Upgrade to visual programming
+
+**Upgrade to visual** converts each enabled rule into a decision with a green Yes connection to its action and a red No connection to the next test. The last No leads to Otherwise. Each tick starts at node 01. Click an output dot, then click another node to connect it, or use the Yes and No menus in the inspector. Right-click to cancel a connection. Drag the canvas to pan, scroll to zoom and use **Fit view** to see the whole program.
+
+For example, select the Yes dot of **Enemy armor breached**, then click **+ Decision**. Change the condition to **Weapon ready**, route Yes to **Attack weak side** and No to **Keep distance**. **Start here** changes the entry node. Every node must be reachable and every path must end at an action. The editor flags loops, disconnected nodes and missing branches before applying or publishing. Switching to Priorities shows the original list. Editing that list creates a fresh graph on the next upgrade. Save custom branches before changing the list.
+
+### Programs and live debugging
+
+**Programs** stores up to 12 named copies independently of robot blueprints. Load a copy, edit it and choose Apply. To share a named program, choose **Publish…**, review the public upload and confirm. Only the title, program data and an automatically generated preview are included. To load a subscription, open **Programs > Steam subscriptions** and sync. The shared Spacewar App ID is for testing. Online opponents must use the same game protocol.
+
+During a fight press **D** or click **AI debug**. The gold arrow shows intended travel, the blue line marks the target and red marks the nearest hazard. Read the matched rule or follow the node numbers and Y/N choices. **Weapon ›** cycles through mounts and explains cooldown, spin-up, firing arc, reach and faults. **Next bot** inspects other robots offline. Online debugging shows your robot only. Use Pause or 0.5× speed in offline matches to inspect a decision.
+
 ## Combat and upgrades
 
 The simulation ticks at 60 Hz. Each robot steers, selects its attacks and activates gadgets automatically. Damage, weapon reach, turn rate, mass, traction, heat resistance, knockback and battery duration affect outcomes. Attacking from the side or rear deals extra damage. Both robots can land hits on the same tick. In a duel, losing the hull or running out of energy ends the match. After 60 simulated seconds, the larger remaining fraction of hull wins. A simultaneous knockout or a tied decision is a draw.
@@ -322,6 +357,7 @@ The starting kit includes a saw, hammer, flipper and roll cage. Numbers in the p
 | CNC mill | $430 | Aluminum, Li-ion pack, twin blade, overhead bar, hammer-saw, shell and ring |
 | Welding rig | $750 | Steel, tank tracks, both flamethrowers, hydraulic flipper and crusher |
 | Composite oven | $1,200 | Carbon fiber, supercapacitor, EMP |
+| Programming Workstation | $450 | Priority module and advanced visual programming |
 
 ## Chassis and weapon guide
 
@@ -352,6 +388,7 @@ In PowerShell, run these commands from the project root. The build script import
 ```powershell
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --import
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/verify.gd
+& 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/tactics.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/cosmetics.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/royale.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/online.gd

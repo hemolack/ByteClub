@@ -15,7 +15,7 @@ const POINTS = [1,1,2]
 const PAY = [100,170,260,400]
 const POOLS = [[0,1,5,6,7,2,8,10],[1,5,6,7,2,8,3,9,10],[2,6,7,8,3,9,10,4],[4,3,8,9,10,6,2]]
 const SYSTEMS = ["Hull & frame","Drive","Power & pressure","Weapons & tools","Armor"]
-const GROUP = {"brace":0,"joint":0,"motor":1,"frame":0,"drive":1,"source":2,"air":2,"hydraulic":2,"weapon":3,"utility":3,"armor":4}
+const GROUP = {"controller":3,"brace":0,"joint":0,"motor":1,"frame":0,"drive":1,"source":2,"air":2,"hydraulic":2,"weapon":3,"utility":3,"armor":4}
 # Larger ablative HP pools should not double the price of replacing a plate.
 const RATES = [0.65,0.65,0.85,0.85,0.25]
 const KEYS = ["league","event","points","titles","cups","draw_seed","grid","entry","wear"]

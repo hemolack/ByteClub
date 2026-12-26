@@ -3,6 +3,7 @@ extends RefCounted
 const Parts = preload("res://parts.gd")
 const Components = preload("res://components.gd")
 const Motion = preload("res://motion.gd")
+const AI = Parts.Tactics
 const W = Parts.Weapon
 const F = Parts.Frame
 const DT = 1.0 / 60.0
@@ -44,7 +45,7 @@ func add_bot(build:Dictionary):
 	Motion.initialize(bots.back())
 	Components.initialize(bots.back())
 	var bot = bots.back()
-	bot.driver = {"start":0.0,"flank":0.77,"stand_off":0.45,"aim":0.0,"goal":0.0,"next":0.0}
+	bot.driver = {"info":{},"desired":Vector2.ZERO,"target":-1,"start":0.0,"flank":0.77,"stand_off":0.45,"aim":0.0,"goal":0.0,"next":0.0}
 	if match_seed!=CONTROL_SEED:
 		bot.pos += Vector2(rng.randf_range(-1,1),rng.randf_range(-1,1))*START_SPREAD
 		bot.angle += rng.randf_range(-0.10,0.10)
@@ -211,13 +212,60 @@ func lead_weapon(a:Dictionary) -> Dictionary:
 func approach(a:Dictionary,b:Dictionary) -> Vector2:
 	return b.pos-a.pos
 
+# Programs set steering goals only. Drive damage, grip, available power and
+# weapon reach still govern execution, including while trying to escape.
+func steer(a:Dictionary,b:Dictionary,direct:Vector2,action:int,info:Dictionary) -> Vector2:
+	var delta:Vector2 = b.pos-a.pos
+	var dir = delta.normalized()
+	var gap = delta.length()-separation(a,b)
+	match action:
+		AI.EVADE:
+			var away:Vector2 = a.pos-info.point
+			if away.is_zero_approx():
+				away = -a.pos.normalized()
+			return away.normalized()*4.0+dir*0.8
+		AI.FACE:
+			return delta
+		AI.INTERCEPT:
+			return direct+b.velocity*clampf(gap/maxf(1,a.s.speed),0,0.7)
+		AI.FLANK:
+			return direct.rotated(signf(a.driver.flank)*clampf((gap-0.28)*0.42,0.0,0.85))
+		AI.WEAK_SIDE:
+			if b.panels and b.panels[0].hp!=b.panels[1].hp:
+				var side = 1 if b.panels[1].hp<b.panels[0].hp else -1
+				var weak = forward(b).orthogonal()*side*(-1 if b.inverted else 1)
+				if weak.dot(-dir)<0.60:
+					return (dir*0.32+dir.orthogonal()*signf(weak.dot(dir.orthogonal())+0.00001))*3.5
+		AI.PUSH:
+			var hazard = arena.sense(b,time)
+			var push:Vector2 = b.pos.direction_to(hazard.point)
+			if b.held>0 or dir.dot(push)>0.74:
+				return (dir+push).normalized()*3.0
+			return delta-push*(separation(a,b)+0.5)+dir.orthogonal()*signf(a.driver.flank)*0.85
+	return direct
+
 func move_bot(a:Dictionary,b:Dictionary):
 	var delta = approach(a,b)
+	var driver = a.driver
+	driver.target = b.slot_id
+	driver.desired = Vector2.ZERO
+	var action = AI.STOCK
+	if a.computer and a.computer.working:
+		var info = arena.sense(a,time)
+		info.distance *= Parts.METERS
+		info.wall *= Parts.METERS
+		info.range_m = a.pos.distance_to(b.pos)*Parts.METERS
+		info.behind = forward(a).dot(b.pos-a.pos)<0
+		action = AI.evaluate(a.build.tactics,a,b,info)
+		info.action = action
+		driver.info = info
+		delta = steer(a,b,delta,action,info)
+	elif driver.info:
+		driver.info = {}
 	var gap:float = delta.length()-separation(a,b)
 	var lead = lead_weapon(a)
 	var bearing = 0.0 if lead.is_empty() else firing_angle(a,lead)
 	var target = atan2(delta.x,delta.y)-bearing
-	var driver = a.driver
 	if match_seed!=CONTROL_SEED:
 		if time<driver.start:
 			return
@@ -227,7 +275,22 @@ func move_bot(a:Dictionary,b:Dictionary):
 		# Approach off-center, tightening the aim for contact.
 		target += driver.aim*clampf(0.5+gap*0.2,0.5,1.0)
 	var thrust := 1.0
-	if b.held>0:
+	if action!=AI.STOCK:
+		match action:
+			AI.FACE: thrust = 0.0
+			AI.WAIT:
+				target = a.angle
+				thrust = 0.0
+			AI.BACK_OFF: thrust = -0.9
+			AI.KEEP_RANGE: thrust = clampf((a.pos.distance_to(b.pos)-separation(a,b)-2.5)*0.85,-0.85,0.8)
+			AI.CHARGE,AI.PUSH: thrust = 1.12
+			AI.EVADE:
+				# Reverse immediately if the escape vector is behind the current heading.
+				if basis_dir(a.angle+bearing).dot(delta)<0:
+					target += PI
+					delta = -delta
+					thrust = -1.0
+	elif b.held>0:
 		thrust = 1.12 if a.grabbing else 0.0
 	elif lead.is_empty() or lead.kind=="utility":
 		thrust = 1.0
@@ -249,6 +312,7 @@ func move_bot(a:Dictionary,b:Dictionary):
 	var alignment = clampf(course.dot(delta.normalized())*1.4,0.0,1.0)
 	var traction:float = a.wheel*(0.12 if a.net>0 else 1.0)*(0.32 if a.slip>0 else 1.0)
 	var desired:Vector2 = course*a.s.speed*sqrt(a.power_ratio)*thrust*alignment*traction
+	driver.desired = desired
 	var grip:float = Parts.options.drive[a.build.drive][6]*traction
 	if a.s.has("design"):
 		grip *= a.s.design.balance
@@ -340,7 +404,23 @@ func utility(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
 		"push":0.0,"tool":tool.id,"strike":false,"fire":fire,"deflect":false,"strip":false,
 		"contact":contact_point(a,b,muzzle,aim)}
 
-func attack(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
+# The debugger runs the actual weapon checks without consuming a strike.
+func weapon_status(a:Dictionary,b:Dictionary,idx:int) -> String:
+	var arm = a.arms[idx]
+	if not arm.working:
+		return arm.fault
+	if disabled(a):
+		return "Drive disabled"
+	if b.down>0 or b.flip>0:
+		return "Target unavailable"
+	if arm.cool>0:
+		return "Recharge %.1f s"%arm.cool
+	if arm.spinning and arm.spin<0.64:
+		return "Spin up %d%%"%int(arm.spin*100)
+	var probe = attack(a.slot_id,a,b,idx,true)
+	return probe.get("blocked","Ready to strike")
+
+func attack(i:int,a:Dictionary,b:Dictionary,idx:int,probe:=false) -> Dictionary:
 	var arm = a.arms[idx]
 	if not arm.working:
 		return {}
@@ -386,7 +466,11 @@ func attack(i:int,a:Dictionary,b:Dictionary,idx:int) -> Dictionary:
 		if not Parts.integrated(w):
 			sweep *= cos(pitch)
 		if to_target.length()>surface+sweep+0.18:
-			return {}
+			return {"blocked":"Outside sweep"} if probe else {}
+	if probe:
+		if gap>maxf(0.02,reach):
+			return {"blocked":"Out of range"}
+		return {} if Parts.integrated(w) or align>arc else {"blocked":"Outside arc"}
 	if ready and gap<=maxf(0.02,reach) and (Parts.integrated(w) or align>arc):
 		action.strike = true
 		action.pitch = arm.mount.pitch

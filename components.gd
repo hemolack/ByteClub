@@ -55,6 +55,10 @@ static func initialize(b:Dictionary):
 	b.joints = []
 	if b.s.has("design"):
 		initialize_custom(b)
+	b.computer = {}
+	if b.build.has("tactics"):
+		var tier = Parts.Tactics.tier(b.build)
+		b.computer = register(b,{},"controller",Parts.Tactics.TITLES[tier],14+6*tier,Vector2(0,0.24))
 	refresh(b)
 
 static func initialize_custom(b:Dictionary):
@@ -139,6 +143,8 @@ static func refresh(b:Dictionary):
 			b.cage = true
 		elif b.supply<=0 and part.kind not in ["armor","source","frame"]:
 			fault = "No power"
+		elif part.kind=="controller":
+			demand += Parts.Tactics.WATTS[b.build.tactics.tier]
 		elif part.kind=="air":
 			air += Parts.AIR_CAP
 		elif part.kind=="hydraulic":
@@ -301,7 +307,7 @@ static func hit(b:Dictionary,e:Dictionary,point:Vector2):
 		target = nearest(b.packs,point,INF)
 	if target.is_empty():
 		var aim = point*0.48 if overhead else point
-		target = nearest(b.arms+b.tools+b.air_units+b.hyd_units+b.packs+b.motors,aim,1.24 if overhead else 1.03)
+		target = nearest(b.arms+b.tools+b.air_units+b.hyd_units+b.packs+b.motors+([b.computer] if b.computer else []),aim,1.24 if overhead else 1.03)
 	if target.is_empty() and point.y<0:
 		target = nearest(b.packs,point,INF)
 	if target.is_empty() and b.s.body:
