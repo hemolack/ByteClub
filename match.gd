@@ -108,6 +108,8 @@ func tick(a:Dictionary):
 		if cast.left==0:
 			a.incoming_nets.remove_at(i)
 			a.net = NET_DURATION
+			if cast.has("source"):
+				bots[cast.source].NET = true
 			contacts.append(["snag",a.pos,1.0])
 	for key in ["hit","stun","slip","rail","held","thermal_recovery","cutter"]:
 		a[key] = maxf(0.0,a[key]-DT)
@@ -160,6 +162,7 @@ func recover(b:Dictionary):
 			b.righting += DT*speed/Parts.righting_time(tool.id,b.mass)
 			if b.righting>=1.0-0.000001:
 				tool.cool = tool.interval
+				b.recovered = true
 				b.inverted = false
 				b.down = 0.0
 				b.right_tool = -1
@@ -509,9 +512,10 @@ func resolve(action:Dictionary):
 			# Like the other ranged utilities, aim and range are checked at launch.
 			var gap:float = (b.pos-a.pos-origin_offset(a,a.tools[action.arm])).length()-support(b,-action.dir)
 			var ticks = roundi(clampf(0.15+gap*0.035,0.15,0.33)/DT)
-			action.flight = {"left":ticks,"ticks":ticks}
+			action.flight = {"left":ticks,"ticks":ticks,"source":action.source}
 			b.incoming_nets.append(action.flight)
 		4:
+			a.EMP = true
 			b.stun = 1.25
 			b.battery = maxf(0,b.battery-2.4)
 	if action.strike:
@@ -543,6 +547,7 @@ func resolve(action:Dictionary):
 		action.damage /= resistance
 		var pinned:bool = b.held>0 or b.flip>0
 		if action.tool==Parts.TORCH and pinned:
+			a.TORCH = true
 			action.damage *= 2.5
 		var heat = 0.54 if pinned else 0.22
 		b.heat = minf(1.0,b.heat+heat/resistance)

@@ -3,6 +3,8 @@ const Parts = preload("res://parts.gd")
 const Career = preload("res://career.gd")
 const Livery = Parts.Livery
 var career = Career.new()
+var achievements = preload("res://achievements.gd").new()
+signal garage_saved
 var build := Parts.starter()
 var machines := [0]
 var cash := 0
@@ -85,6 +87,8 @@ func load_data():
 		if career.grid[r][0]==Career.PLAYER:
 			credit_rounds(career.league,r)
 	muted = file.get_value("garage","muted",false) == true
+	achievements.restore(file.get_value("garage","achievements",{}))
+	achievements.scan(self)
 
 # A Workshop copy can retain borrowed gear for local practice. Normal
 # equipment and paint unlocks still govern fabrication, Career and Online.
@@ -106,7 +110,12 @@ func save() -> bool:
 	for key in ["build","machines","cash","wins","losses","blueprints","programs","designs","bot_sharing","muted","progress"]:
 		file.set_value("garage",key,get(key))
 	file.set_value("career","circuit",career.data())
-	return file.save(path) == OK
+	achievements.scan(self)
+	file.set_value("garage","achievements",achievements.data())
+	if file.save(path)!=OK:
+		return false
+	garage_saved.emit()
+	return true
 
 func purchase(i:int) -> bool:
 	if i < 1 or i >= Parts.SHOPS.size() or i in machines or cash < Parts.SHOPS[i][1]:

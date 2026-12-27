@@ -233,6 +233,7 @@ func repair(profile,group:=-1) -> bool:
 	if price<=0 or profile.cash<price:
 		return false
 	profile.cash -= price
+	profile.achievements.advance("REPAIR")
 	var b = fresh()
 	for i in wear.size():
 		if group==-1 or group==(0 if i==0 else GROUP[b.components[i-1].kind]):

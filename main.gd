@@ -58,6 +58,10 @@ const PRACTICE = 9
 const ROYALE = 10
 const TACTICS = 11
 const BOT_HUB = 12
+const ACHIEVEMENTS = 13
+var honors = preload("res://achievement_ui.gd").new()
+var steam_awards = preload("res://steam_achievements.gd").new()
+var traced_fight := false
 const BOT_PRIZE = 100
 var bot_hub = preload("res://bot_workshop.gd").new()
 var community_rival = {}
@@ -124,10 +128,12 @@ func _ready():
 	net.changed.connect(online_changed)
 	net.failed.connect(online_failed)
 	net.started.connect(online_start)
+	profile.load_data()
+	honors.setup(self)
+	profile.garage_saved.connect(steam_awards.sync)
 	if not "--script" in OS.get_cmdline_args() and DisplayServer.get_name()!="headless":
 		setup_steam()
 	net.invited.connect(on_invite)
-	profile.load_data()
 	bot_hub.setup(self)
 	muted = profile.muted
 	setup_ui()
@@ -189,7 +195,7 @@ func page(n:int):
 			menu_selection = 2
 		elif section==5 or (section==4 and friend_arena):
 			menu_selection = 3
-		else:
+		elif section!=ACHIEVEMENTS:
 			menu_selection = 1
 		view.position = MainMenu.ORIGIN
 		view.size = MainMenu.VIEW_SIZE
@@ -269,6 +275,9 @@ func redraw():
 	decal_board = null
 	wipe()
 	field = null
+	if section==ACHIEVEMENTS:
+		honors.draw()
+		return
 	if section==BOT_HUB:
 		bot_hub.draw()
 		return
@@ -1461,6 +1470,9 @@ func _input(event):
 			tactics.back()
 			get_viewport().set_input_as_handled()
 		return
+	if not sim and section==ACHIEVEMENTS:
+		honors.navigate(event)
+		return
 	if not sim and section==MENU:
 		menu.navigate(event)
 		return
@@ -1534,6 +1546,7 @@ func setup_steam():
 			net.launch(steam.getLaunchCommandLine().split(" ",false))
 	if net.available():
 		platform = steam.getPersonaName()
+		steam_awards.attach(steam,id,profile.achievements)
 		online_note = ""
 	else:
 		online_note = "Sign in to Steam, then retry."
@@ -1728,6 +1741,7 @@ func start_royale(bout_seed:=Match.RANDOM_SEED):
 
 func start_duel(duel,shared:=false):
 	workshop_duel = shared
+	traced_fight = false
 	clear_intro()
 	recorded = false
 	prizes.clear()
@@ -1772,6 +1786,8 @@ func end_intro():
 
 func toggle_debug():
 	debug_ai = not debug_ai
+	if debug_ai and sim and sim.result==-1:
+		traced_fight = true
 	match_ui()
 
 func setup_debug():
@@ -2075,6 +2091,7 @@ func finish():
 	var completed = sim.reason not in ["Withdrawal","Match interrupted"]
 	if completed:
 		profile.record_fight(reward_mode,reward_class,perspective()==0,round_number)
+		profile.achievements.finish(self,round_number)
 		for prize in Livery.owned(profile.wins,profile.progress):
 			if prize not in before:
 				prizes.append(prize)
@@ -2149,6 +2166,7 @@ func _process(delta:float):
 	if steam_online and steam.has_method("run_callbacks"):
 		steam.call("run_callbacks")
 	net.poll(delta)
+	steam_awards.poll(delta)
 	if not sim:
 		if section==MENU:
 			stage.angle = wrapf(stage.angle+delta*0.12,-PI,PI)

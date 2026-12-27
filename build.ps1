@@ -17,6 +17,8 @@ try {
     if ($LASTEXITCODE) { throw 'Project import failed' }
     & $editor --headless --script tests/verify.gd
     if ($LASTEXITCODE) { throw 'Verification failed' }
+    & $editor --headless --script tests/achievements.gd
+    if ($LASTEXITCODE) { throw 'Achievement verification failed' }
     & $editor --headless --script tests/tactics.gd
     if ($LASTEXITCODE) { throw 'Tactics verification failed' }
     & $editor --headless --script tests/bot_workshop.gd

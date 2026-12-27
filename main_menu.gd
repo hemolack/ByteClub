@@ -62,6 +62,7 @@ func setup(g):
 	var status = "Steam connected" if connected else "Steam offline"
 	g.panel(242,821,9,9,g.MINT if connected else g.GRAY,5)
 	g.label(status,263,804,271,42,17,g.GRAY)
+	g.button("Achievements",422,801,212,48,g.page.bind(g.ACHIEVEMENTS),g.CARD,g.GOLD,18,g.LINE).tooltip_text = "View achievement progress (A)"
 	if not g.saved:
 		g.label("Could not save your profile.",X,726,457,44,18,g.RED,g.heavy)
 
@@ -82,7 +83,11 @@ func select(index:int):
 	queue_redraw()
 
 func navigate(event:InputEvent):
-	if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up"):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_A:
+		get_viewport().set_input_as_handled()
+		game.page(game.ACHIEVEMENTS)
+		return
+	elif event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up"):
 		select(posmod(selected+(1 if event.is_action_pressed("ui_down") else -1),buttons.size()))
 	elif event.is_action_pressed("ui_accept"):
 		buttons[selected].pressed.emit()

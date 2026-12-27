@@ -24,6 +24,26 @@ The main menu shows your active robot. Click a mode or use the up and down arrow
 
 Build changes, up to six robot blueprints, your chassis library, cash, workshop machines, sound preference and record are saved in `user://garage.cfg`. On Windows this is normally `%APPDATA%\Godot\app_userdata\Byte Club\garage.cfg`. If that file is missing, Byte Club loads the previous Robot Fighters garage from the same app data directory. Future saves leave the original file untouched.
 
+## Achievements
+
+Choose **Achievements** on the main menu or press **A**. Switch categories with the tabs or left and right arrows. Escape returns to the menu. The gallery shows 56 objectives with progress, pit lore and icons rendered from game assets. Grayscale icons turn to color when earned.
+
+- **Workshop** covers fabrication, saved designs, custom frames, combat programs and paint.
+- **Practice** includes roster rivals, all three duel arenas, Battle Royale and a duel against a subscribed robot. Visiting Hours requires opting into robot sharing. You never need to publish a design.
+- **Weight classes** rewards all five divisions, including Open. The registered weight class counts even if parts come off mid-fight.
+- **Combat** covers the six weapon groups, a ring-out and successful active self-righting. A multi-weapon build can qualify in several groups.
+- **Career** tracks repairs, tournament wins in Club, Regional and Pro, promotion to World and championship titles. Each cup requires winning that league’s final.
+- **Tactics & Online** covers both tactics modules, AI debug, Quick Match and friend challenges. The Full Circuit requires a win in all five fight formats.
+- **Engineering** rewards actual gadget hits, pressure systems, power sources, tracks and winning with destroyed components.
+
+Progress lives in the garage save. Withdrawals and interrupted matches give no fight credit. Existing garages receive credit for recorded wins, equipment, saved work, class and online milestones, visible brackets and world titles. Old Practice counters combine formats and older league badges can come from promotion, so they cannot prove individual duel wins or earlier cups.
+
+### Steamworks setup
+
+Local tracking works offline and with the shared Spacewar App ID 480. The achievement bridge skips Steam writes on 480 and checks the running app against the project setting. For release, configure the game's own App ID and create the client-set achievements listed in [catalog.csv](steamworks/achievements/catalog.csv) in Steamworks. Use the exact API names, English titles, descriptions and corresponding 256 × 256 PNG pairs. The CSV is a setup reference. Flavor text appears in the in-game gallery. Publish the definitions before testing with a Steam account.
+
+[Preview all icons](steamworks/achievements/preview.png). To change the catalog, edit `achievement_catalog.gd` and run the editor with `--script tools/render_achievements.gd` using a graphical renderer. Run `--headless --import` afterward. The tool regenerates the CSV, icon pairs, preview and gallery atlas. Only the atlas needs to ship with the game. The tests use a simulated Steam client.
+
 ## Chassis Studio
 
 Open **Blueprints > Chassis Studio** or **Builder > Parts > Chassis frame > Chassis Studio**. Each session starts with a bare rectangular deck. **Design library > My chassis** opens an existing chassis. **New chassis** starts another frame. Designing and saving frames leaves the active robot untouched and uses no robot blueprint slots.
@@ -400,6 +420,7 @@ In PowerShell, run these commands from the project root. The build script import
 ```powershell
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --import
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/verify.gd
+& 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/achievements.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/tactics.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/cosmetics.gd
 & 'D:\GodotSteam\godotsteam.461.editor.win64.console.exe' --headless --script tests/royale.gd
